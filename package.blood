@@ -1,0 +1,45 @@
+Package {
+    name: "eddy"
+    version: "0.1.0"
+    entry: "eddy.main"
+    toolchain: "0.0.23"
+    ffi: Ffi {
+        symbols: [
+            "CG*", "CF*", "AXIsProcessTrusted*", "IOHIDEvent*", "kCFRunLoopCommonModes",
+            "kCFRunLoopDefaultMode", "kCGWindowBounds", "kCGWindowOwnerPID",
+            "kCFPreferencesCurrentApplication", "sel_registerName", "class_addMethod", "objc_getClass",
+            "objc_allocateClassPair", "objc_registerClassPair", "calloc", "execv", "strdup", "exit", "_NSGetExecutablePath", "cos", "sin", "hypot", "usleep",
+            "eddy_*", "URLWithString:", "boolValue", "begin", "commit", "hasPreciseScrollingDeltas", "position",
+            "scrollingDeltaY", "segmentedControlWithLabels:trackingMode:target:action:", "selectedSegment",
+            "setAdditive:", "setAlignment:", "array", "firstObject", "runningApplicationsWithBundleIdentifier:", "setDisableActions:",
+            "setNextResponder:", "setSelectedSegment:", "setSelectedSegmentBezelColor:", "buttonNumber",
+            "setInteger:forKey:", "accessibilityDisplayShouldReduceMotion", "activateIgnoringOtherApps:",
+            "addAnimation:forKey:", "addItemWithTitle:action:keyEquivalent:", "addObject:", "addSublayer:",
+            "addSubview:", "addTrackingArea:", "agentServiceWithPlistName:", "alloc", "animationWithKeyPath:",
+            "appearanceNamed:", "beginDraggingSessionWithItems:event:source:", "bundlePath", "bundleURL",
+            "buttonWithTitle:target:action:", "center", "colorWithCGColor:", "contentView", "executablePath",
+            "fontDescriptor", "fontDescriptorWithDesign:", "fontWithDescriptor:size:", "iconForFile:",
+            "initWithFrame:", "initWithPasteboardWriter:", "isHidden",
+            "initWithContentRect:styleMask:backing:defer:", "initWithRect:options:owner:userInfo:",
+            "labelWithString:", "launchedTaskWithLaunchPath:arguments:", "layer", "locationInWindow",
+            "mainBundle", "makeKeyAndOrderFront:", "new", "numberWithDouble:", "openSystemSettingsLoginItems",
+            "openURL:", "registerAndReturnError:", "removeAnimationForKey:", "run",
+            "scheduledTimerWithTimeInterval:target:selector:userInfo:repeats:", "setAccessibilityLabel:",
+            "setActivationPolicy:", "setAppearance:", "setBackgroundColor:", "setBool:forKey:", "setBordered:",
+            "setButtonType:", "setContentTintColor:", "setCornerRadius:", "setDelegate:",
+            "setDraggingFrame:contents:", "setDuration:", "setFillColor:", "setFont:", "setFrame:",
+            "setFromValue:", "setGeometryFlipped:", "setFrameOrigin:", "setHidden:", "setKeyTimes:",
+            "setKeyEquivalent:", "setLevel:", "setLineCap:", "setLineDashPattern:", "setLineWidth:",
+            "setMainMenu:", "setMasksToBounds:", "setMovableByWindowBackground:", "setPath:", "setPosition:",
+            "setRepeatCount:", "setState:", "setStringValue:", "setStrokeColor:", "setSubmenu:", "setTag:",
+            "setTextColor:", "setTitle:", "setTitleVisibility:", "setTitlebarAppearsTransparent:",
+            "setToValue:", "setTransparent:", "setValue:forKey:", "setValues:", "setWantsLayer:",
+            "sharedApplication", "sharedWorkspace", "standardUserDefaults", "standardWindowButton:", "state",
+            "status", "stringWithUTF8String:", "systemFontOfSize:weight:", "tag", "terminate:",
+            "unregisterAndReturnError:", "userInfo", "valueForKey:", "window",
+        ]
+        macos: Link {
+            frameworks: ["AppKit", "ApplicationServices", "CoreFoundation", "IOKit", "QuartzCore", "ServiceManagement"]
+        }
+    }
+}

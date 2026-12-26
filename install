@@ -1,0 +1,12 @@
+#!/bin/sh
+# Builds Eddy into the Applications folder and opens him.
+set -e
+cd "$(dirname "$0")"
+app="/Applications/Eddy.app"
+./bundle "$app"
+pkill -f 'Eddy.app/Contents/MacOS/Eddy' || true
+pkill -f '^Eddy background' || true
+sleep 0.5
+# The window starts the background part. Starting that with open would make macOS take it for the
+# open app, and opening Eddy would then show nothing.
+open "$app"

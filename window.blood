@@ -1,0 +1,1020 @@
+/// The window, shown by opening the app. It is a process of its own that ends when the window
+/// closes, because AppKit alone takes several times the memory of everything else.
+/// A trackpad and a mouse float in the water, each above its own settings. Scrolling over the window
+/// moves the water, so a direction can be felt right after it is chosen. Eddy, the swirl between them,
+/// acts out the other settings. Only the picture is red, the controls stay calm.
+namespace eddy
+
+@derive(Copy)
+@repr(transparent)
+pub struct Obj { priv raw: u64 }
+
+pub extern service AppKit {
+    fn class(name: std.ffi.CStr) -> Obj = "objc_getClass";
+    fn new_class(parent: Obj, name: std.ffi.CStr, extra: u64) -> Obj = "objc_allocateClassPair";
+    fn add_class(class: Obj) = "objc_registerClassPair";
+    fn add_method(class: Obj, name: std.ffi.Ptr<u8>, body: std.ffi.CFn<fn(Obj, std.ffi.Ptr<u8>, Obj) -> bool>, types: std.ffi.CStr) -> bool = "class_addMethod";
+    fn add_answer(class: Obj, name: std.ffi.Ptr<u8>, body: std.ffi.CFn<fn(Obj, std.ffi.Ptr<u8>) -> bool>, types: std.ffi.CStr) -> bool = "class_addMethod";
+    fn add_mask_method(class: Obj, name: std.ffi.Ptr<u8>, body: std.ffi.CFn<fn(Obj, std.ffi.Ptr<u8>, Obj, i64) -> u64>, types: std.ffi.CStr) -> bool = "class_addMethod";
+    fn add_end_method(class: Obj, name: std.ffi.Ptr<u8>, body: std.ffi.CFn<fn(Obj, std.ffi.Ptr<u8>, Obj, f64, f64, u64)>, types: std.ffi.CStr) -> bool = "class_addMethod";
+    fn selector(name: std.ffi.CStr) -> std.ffi.Ptr<u8> = "sel_registerName";
+    @c_symbol("eddy_on_flip")
+    fn on_flip() -> std.ffi.CFn<fn(Obj, std.ffi.Ptr<u8>, Obj) -> bool>;
+    @c_symbol("eddy_on_choose")
+    fn on_choose() -> std.ffi.CFn<fn(Obj, std.ffi.Ptr<u8>, Obj) -> bool>;
+    @c_symbol("eddy_on_scroll")
+    fn on_scroll() -> std.ffi.CFn<fn(Obj, std.ffi.Ptr<u8>, Obj) -> bool>;
+    @c_symbol("eddy_on_press")
+    fn on_press() -> std.ffi.CFn<fn(Obj, std.ffi.Ptr<u8>, Obj) -> bool>;
+    @c_symbol("eddy_on_quit")
+    fn on_quit() -> std.ffi.CFn<fn(Obj, std.ffi.Ptr<u8>, Obj) -> bool>;
+    @c_symbol("eddy_on_move")
+    fn on_move() -> std.ffi.CFn<fn(Obj, std.ffi.Ptr<u8>, Obj) -> bool>;
+    @c_symbol("eddy_on_tick")
+    fn on_tick() -> std.ffi.CFn<fn(Obj, std.ffi.Ptr<u8>, Obj) -> bool>;
+    @c_symbol("eddy_on_ask")
+    fn on_ask() -> std.ffi.CFn<fn(Obj, std.ffi.Ptr<u8>, Obj) -> bool>;
+    @c_symbol("eddy_on_pull")
+    fn on_pull() -> std.ffi.CFn<fn(Obj, std.ffi.Ptr<u8>, Obj) -> bool>;
+    @c_symbol("eddy_on_pull_kind")
+    fn on_pull_kind() -> std.ffi.CFn<fn(Obj, std.ffi.Ptr<u8>, Obj, i64) -> u64>;
+    @c_symbol("eddy_on_pull_end")
+    fn on_pull_end() -> std.ffi.CFn<fn(Obj, std.ffi.Ptr<u8>, Obj, f64, f64, u64)>;
+    @c_symbol("eddy_yes")
+    fn yes() -> std.ffi.CFn<fn(Obj, std.ffi.Ptr<u8>) -> bool>;
+    @c_symbol("eddy_no")
+    fn no() -> std.ffi.CFn<fn(Obj, std.ffi.Ptr<u8>) -> bool>;
+
+    @objc("new") fn new(class: Obj) -> Obj;
+    @objc("array") fn empty_list(class: Obj) -> Obj;
+    @objc("alloc") fn alloc(class: Obj) -> Obj;
+    @objc("stringWithUTF8String:") fn with_text(class: Obj, text: std.ffi.CStr) -> Obj;
+    @objc("numberWithDouble:") fn with_double(class: Obj, value: f64) -> Obj;
+    @objc("addObject:") fn push(array: Obj, item: Obj);
+    @objc("setValue:forKey:") fn keep(object: Obj, value: Obj, key: Obj);
+    @objc("valueForKey:") fn kept(object: Obj, key: Obj) -> Obj;
+    @objc("standardUserDefaults") fn defaults(class: Obj) -> Obj;
+    @objc("setBool:forKey:") fn set_bool(defaults: Obj, value: bool, key: Obj);
+    @objc("setInteger:forKey:") fn set_number(defaults: Obj, value: i64, key: Obj);
+    @objc("buttonNumber") fn button_number(event: Obj) -> i64;
+    @objc("mainBundle") fn bundle(class: Obj) -> Obj;
+    @objc("bundlePath") fn bundle_path(bundle: Obj) -> Obj;
+    @objc("bundleURL") fn bundle_url(bundle: Obj) -> Obj;
+    @objc("URLWithString:") fn url(class: Obj, address: Obj) -> Obj;
+    @objc("boolValue") fn truth(number: Obj) -> bool;
+    fn file_fact(url: Obj, key: Obj, mut value: Option<Obj>, error: Option<Obj>) -> bool = "CFURLCopyResourcePropertyForKey";
+    @objc("openURL:") fn open_url(workspace: Obj, url: Obj) -> bool;
+    @objc("iconForFile:") fn icon(workspace: Obj, path: Obj) -> Obj;
+    @objc("initWithPasteboardWriter:") fn init_item(item: Obj, writer: Obj) -> Obj;
+    @objc("setDraggingFrame:contents:") fn set_dragged(item: Obj, move frame: Frame, image: Obj);
+    @objc("beginDraggingSessionWithItems:event:source:") fn pull_out(view: Obj, items: Obj, event: Obj, source: Obj) -> Obj;
+    @objc("executablePath") fn path(bundle: Obj) -> Obj;
+    @objc("launchedTaskWithLaunchPath:arguments:") fn launch(class: Obj, path: Obj, arguments: Obj) -> Obj;
+    @objc("runningApplicationsWithBundleIdentifier:") fn running(class: Obj, id: Obj) -> Obj;
+    @objc("firstObject") fn first(array: Obj) -> Option<Obj>;
+    @objc("sharedWorkspace") fn workspace(class: Obj) -> Obj;
+    @objc("accessibilityDisplayShouldReduceMotion") fn reduce_motion(workspace: Obj) -> bool;
+    @objc("scheduledTimerWithTimeInterval:target:selector:userInfo:repeats:") fn every(class: Obj, seconds: f64, target: Obj, action: std.ffi.Ptr<u8>, info: Option<Obj>, repeats: bool) -> Obj;
+
+    @objc("agentServiceWithPlistName:") fn login_service(class: Obj, plist: Obj) -> Obj;
+    @objc("status") fn status(service: Obj) -> i64;
+    @objc("registerAndReturnError:") fn register(service: Obj, error: Option<Obj>) -> bool;
+    @objc("unregisterAndReturnError:") fn unregister(service: Obj, error: Option<Obj>) -> bool;
+    @objc("openSystemSettingsLoginItems") fn open_login_settings(class: Obj);
+
+    @objc("userInfo") fn info(timer: Obj) -> Obj;
+
+    @objc("sharedApplication") fn shared_application(class: Obj) -> Obj;
+    @objc("setActivationPolicy:") fn set_policy(app: Obj, policy: i64) -> bool;
+    @objc("setDelegate:") fn set_delegate(app: Obj, delegate: Obj);
+    @objc("activateIgnoringOtherApps:") fn activate(app: Obj, ignore: bool);
+    @objc("setMainMenu:") fn set_main_menu(app: Obj, menu: Obj);
+    @objc("run") fn run(app: Obj);
+    @objc("terminate:") fn terminate(app: Obj, sender: Option<Obj>);
+    @objc("addItemWithTitle:action:keyEquivalent:") fn add_item(menu: Obj, title: Obj, action: std.ffi.Ptr<u8>, key: Obj) -> Obj;
+    @objc("setSubmenu:") fn set_submenu(item: Obj, menu: Obj);
+
+    @objc("initWithContentRect:styleMask:backing:defer:") fn init_window(window: Obj, move frame: Frame, style: u64, backing: u64, wait: bool) -> Obj;
+    @objc("appearanceNamed:") fn appearance(class: Obj, name: Obj) -> Obj;
+    @objc("setAppearance:") fn set_appearance(window: Obj, appearance: Obj);
+    @objc("setTitle:") fn set_title(window: Obj, title: Obj);
+    @objc("setTitleVisibility:") fn set_title_visibility(window: Obj, value: i64);
+    @objc("setTitlebarAppearsTransparent:") fn set_clear_titlebar(window: Obj, value: bool);
+    @objc("setMovableByWindowBackground:") fn set_movable(window: Obj, value: bool);
+    @objc("standardWindowButton:") fn window_button(window: Obj, kind: u64) -> Obj;
+    @objc("isHidden") fn hidden(object: Obj) -> bool;
+    @objc("setLevel:") fn set_level(window: Obj, level: i64);
+    @objc("setFrameOrigin:") fn move_window(window: Obj, move corner: Point);
+    @objc("initWithFrame:") fn init_view(view: Obj, move frame: Frame) -> Obj;
+    @objc("setHidden:") fn set_hidden(object: Obj, value: bool);
+    @objc("contentView") fn content(window: Obj) -> Obj;
+    @objc("center") fn center(window: Obj);
+    @objc("makeKeyAndOrderFront:") fn show(window: Obj, sender: Option<Obj>);
+
+    @objc("setWantsLayer:") fn set_wants_layer(view: Obj, value: bool);
+    @objc("layer") fn layer_of(view: Obj) -> Obj;
+    @objc("window") fn window_of(event: Obj) -> Obj;
+    @objc("locationInWindow") fn pointer(event: Obj) -> Point;
+    @objc("setNextResponder:") fn set_next(window: Obj, responder: Obj);
+    @objc("scrollingDeltaY") fn scrolled(event: Obj) -> f64;
+    @objc("hasPreciseScrollingDeltas") fn precise(event: Obj) -> bool;
+    @objc("addSubview:") fn add_view(view: Obj, child: Obj);
+    @objc("setFrame:") fn set_frame(object: Obj, move frame: Frame);
+    @objc("initWithRect:options:owner:userInfo:") fn init_tracking(area: Obj, move frame: Frame, options: u64, owner: Obj, info: Option<Obj>) -> Obj;
+    @objc("addTrackingArea:") fn track(view: Obj, area: Obj);
+
+    @objc("labelWithString:") fn label(class: Obj, text: Obj) -> Obj;
+    @objc("setStringValue:") fn set_text(label: Obj, text: Obj);
+    @objc("setAlignment:") fn set_alignment(label: Obj, value: i64);
+    @objc("segmentedControlWithLabels:trackingMode:target:action:") fn choice(class: Obj, labels: Obj, mode: u64, target: Obj, action: std.ffi.Ptr<u8>) -> Obj;
+    @objc("setSelectedSegment:") fn select(choice: Obj, index: i64);
+    @objc("selectedSegment") fn selected(choice: Obj) -> i64;
+    @objc("setSelectedSegmentBezelColor:") fn set_selected_color(choice: Obj, color: Obj);
+    @objc("setTextColor:") fn set_text_color(label: Obj, color: Obj);
+    @objc("setFont:") fn set_font(view: Obj, font: Obj);
+    @objc("systemFontOfSize:weight:") fn system_font(class: Obj, size: f64, weight: f64) -> Obj;
+    @objc("fontDescriptor") fn descriptor(font: Obj) -> Obj;
+    @objc("fontDescriptorWithDesign:") fn with_design(descriptor: Obj, design: Obj) -> Obj;
+    @objc("fontWithDescriptor:size:") fn with_descriptor(class: Obj, descriptor: Obj, size: f64) -> Obj;
+    @objc("colorWithCGColor:") fn with_color(class: Obj, color: Obj) -> Obj;
+
+    @objc("buttonWithTitle:target:action:") fn button(class: Obj, title: Obj, target: Obj, action: std.ffi.Ptr<u8>) -> Obj;
+    @objc("setButtonType:") fn set_type(button: Obj, kind: u64);
+    @objc("setTransparent:") fn set_transparent(button: Obj, value: bool);
+    @objc("setBordered:") fn set_bordered(button: Obj, value: bool);
+    @objc("setContentTintColor:") fn set_tint(button: Obj, color: Obj);
+    @objc("setKeyEquivalent:") fn set_key(button: Obj, key: Obj);
+    @objc("setTag:") fn set_tag(button: Obj, tag: i64);
+    @objc("tag") fn tag(button: Obj) -> i64;
+    @objc("setState:") fn set_state(button: Obj, state: i64);
+    @objc("state") fn state(button: Obj) -> i64;
+    @objc("setAccessibilityLabel:") fn set_spoken(view: Obj, text: Obj);
+
+    fn color(red: f64, green: f64, blue: f64, alpha: f64) -> Obj = "CGColorCreateSRGB";
+    fn new_path() -> Obj = "CGPathCreateMutable";
+    fn move_to(path: Obj, transform: Option<Obj>, x: f64, y: f64) = "CGPathMoveToPoint";
+    fn line_to(path: Obj, transform: Option<Obj>, x: f64, y: f64) = "CGPathAddLineToPoint";
+    fn curve_to(path: Obj, transform: Option<Obj>, cx: f64, cy: f64, x: f64, y: f64) = "CGPathAddQuadCurveToPoint";
+    fn ellipse(path: Obj, transform: Option<Obj>, move frame: Frame) = "CGPathAddEllipseInRect";
+    fn cos(angle: f64) -> f64 = "cos";
+    fn sin(angle: f64) -> f64 = "sin";
+    fn hypot(x: f64, y: f64) -> f64 = "hypot";
+
+    @objc("addSublayer:") fn add_layer(layer: Obj, child: Obj);
+    @objc("setGeometryFlipped:") fn set_flipped(layer: Obj, value: bool);
+    @objc("setMasksToBounds:") fn set_masks(layer: Obj, value: bool);
+    @objc("setBackgroundColor:") fn set_background(layer: Obj, color: Obj);
+    @objc("setCornerRadius:") fn set_radius(layer: Obj, value: f64);
+    @objc("position") fn position(layer: Obj) -> Point;
+    @objc("begin") fn begin(transaction: Obj);
+    @objc("setDisableActions:") fn set_instant(transaction: Obj, value: bool);
+    @objc("commit") fn commit(transaction: Obj);
+    @objc("setAdditive:") fn set_additive(animation: Obj, value: bool);
+    @objc("addAnimation:forKey:") fn animate_too(layer: Obj, animation: Obj, key: Option<Obj>);
+    @objc("setPosition:") fn set_position(layer: Obj, move point: Point);
+    @objc("setPath:") fn set_path(layer: Obj, path: Obj);
+    @objc("setFillColor:") fn set_fill(layer: Obj, color: Option<Obj>);
+    @objc("setStrokeColor:") fn set_stroke(layer: Obj, color: Obj);
+    @objc("setLineWidth:") fn set_line_width(layer: Obj, width: f64);
+    @objc("setLineCap:") fn set_line_cap(layer: Obj, cap: Obj);
+    @objc("setLineDashPattern:") fn set_dashes(layer: Obj, pattern: Obj);
+    @objc("animationWithKeyPath:") fn animation(class: Obj, path: Obj) -> Obj;
+    @objc("setFromValue:") fn set_from(animation: Obj, value: Obj);
+    @objc("setToValue:") fn set_to(animation: Obj, value: Obj);
+    @objc("setValues:") fn set_values(animation: Obj, values: Obj);
+    @objc("setKeyTimes:") fn set_times(animation: Obj, times: Obj);
+    @objc("setDuration:") fn set_duration(animation: Obj, seconds: f64);
+    @objc("setRepeatCount:") fn set_repeat(animation: Obj, count: f32);
+    @objc("addAnimation:forKey:") fn animate(layer: Obj, animation: Obj, key: Obj);
+    @objc("removeAnimationForKey:") fn stop(layer: Obj, key: Obj);
+}
+
+const WIDTH: f64 = 560.0
+const HEIGHT: f64 = 428.0
+const POOL: Frame = Frame { x: 0.0, y: 0.0, w: 560.0, h: 192.0 }
+const HOME: Point = Point { x: 280.0, y: 86.0 }
+const LEFT_COLUMN: f64 = 28.0
+const RIGHT_COLUMN: f64 = 296.0
+const COLUMN: f64 = 236.0
+
+const RED: u64 = 0xe0412a
+const WATER: u64 = 0xbfdcd1
+const CURRENT: u64 = 0x93bfb0
+const PAPER: u64 = 0xf3f9f6
+const INK: u64 = 0x15322d
+const SOFT_INK: u64 = 0x47655e
+const DEEP: u64 = 0x2f6b5e
+const OFF: u64 = 0xb5c9c2
+const LINE: u64 = 0xd9e6e0
+const WHITE: u64 = 0xffffff
+
+priv fn text(s: std.ffi.CStr) -> Obj needs { AppKit } { AppKit.with_text(AppKit.class(c"NSString"), s) }
+
+priv fn number(x: f64) -> Obj needs { AppKit } { AppKit.with_double(AppKit.class(c"NSNumber"), x) }
+
+priv fn list() -> Obj needs { AppKit } { AppKit.empty_list(AppKit.class(c"NSMutableArray")) }
+
+priv fn paint(rgb: u64) -> Obj needs { AppKit } {
+    AppKit.color((rgb >> 16).to_f64() / 255.0, (rgb >> 8 & 255).to_f64() / 255.0, (rgb & 255).to_f64() / 255.0, 1.0)
+}
+
+/// A frame measured from the top left of the window.
+priv fn at(x: f64, y: f64, w: f64, h: f64) -> Frame { Frame { x, y: HEIGHT - y - h, w, h } }
+
+priv fn box(x: f64, y: f64, w: f64, h: f64) -> Frame { Frame { x, y, w, h } }
+
+priv fn font(size: f64, weight: f64) -> Obj needs { AppKit } {
+    let fonts = AppKit.class(c"NSFont")
+    let plain = AppKit.descriptor(AppKit.system_font(fonts, size, weight))
+    AppKit.with_descriptor(fonts, AppKit.with_design(plain, text(c"NSCTFontUIFontDesignRounded")), size)
+}
+
+priv fn write(view: Obj, words: std.ffi.CStr, move frame: Frame, size: f64, weight: f64, rgb: u64) -> Obj needs { AppKit } {
+    let label = AppKit.label(AppKit.class(c"NSTextField"), text(words))
+    AppKit.set_font(label, font(size, weight))
+    AppKit.set_text_color(label, AppKit.with_color(AppKit.class(c"NSColor"), paint(rgb)))
+    AppKit.set_frame(label, move frame)
+    AppKit.add_view(view, label)
+    label
+}
+
+priv fn block(parent: Obj, move frame: Frame, rgb: u64, radius: f64) -> Obj needs { AppKit } {
+    let layer = AppKit.new(AppKit.class(c"CALayer"))
+    AppKit.set_frame(layer, move frame)
+    AppKit.set_background(layer, paint(rgb))
+    AppKit.set_radius(layer, radius)
+    AppKit.add_layer(parent, layer)
+    layer
+}
+
+/// A filled shape, or a line when `width` is above 0.
+priv fn shape(parent: Obj, path: Obj, rgb: u64, width: f64) -> Obj needs { AppKit } {
+    let layer = AppKit.new(AppKit.class(c"CAShapeLayer"))
+    AppKit.set_frame(layer, box(0.0, 0.0, 140.0, 140.0))
+    AppKit.set_path(layer, path)
+    if width > 0.0 {
+        AppKit.set_fill(layer, .None)
+        AppKit.set_stroke(layer, paint(rgb))
+        AppKit.set_line_width(layer, width)
+        AppKit.set_line_cap(layer, text(c"round"))
+    } else {
+        AppKit.set_fill(layer, .Some(paint(rgb)))
+    }
+    AppKit.add_layer(parent, layer)
+    layer
+}
+
+priv fn dots(left: f64, right: f64, y: f64, r: f64) -> Obj needs { AppKit } {
+    let path = AppKit.new_path()
+    AppKit.ellipse(path, .None, box(left - r, y - r, r * 2.0, r * 2.0))
+    AppKit.ellipse(path, .None, box(right - r, y - r, r * 2.0, r * 2.0))
+    path
+}
+
+/// Eddy in a 140-point square: a head with one arm curling out of it.
+priv fn draw_eddy(pool: Obj) needs { AppKit } {
+    let eddy = AppKit.new(AppKit.class(c"CALayer"))
+    AppKit.set_frame(eddy, box(HOME.x - 70.0, HOME.y - 70.0, 140.0, 140.0))
+    AppKit.add_layer(pool, eddy)
+
+    let curl = AppKit.new_path()
+    AppKit.move_to(curl, .None, 94.0, 70.0)
+    for i in 1..82u64 {
+        let angle = i.to_f64() * 0.12
+        let r = 24.0 + angle * 3.9
+        AppKit.line_to(curl, .None, 70.0 + r * AppKit.cos(angle), 70.0 + r * AppKit.sin(angle))
+    }
+    let arm = shape(eddy, curl, RED, 13.0)
+    let head = AppKit.new_path()
+    AppKit.ellipse(head, .None, box(43.0, 43.0, 54.0, 54.0))
+    let _ = shape(eddy, head, RED, 0.0)
+    let eyes = shape(eddy, dots(60.0, 81.0, 67.0, 9.5), WHITE, 0.0)
+    let pupils = shape(eddy, dots(61.0, 82.0, 68.0, 4.6), INK, 0.0)
+    let shut = AppKit.new_path()
+    AppKit.move_to(shut, .None, 53.0, 68.0)
+    AppKit.curve_to(shut, .None, 60.0, 74.0, 67.0, 68.0)
+    AppKit.move_to(shut, .None, 74.0, 68.0)
+    AppKit.curve_to(shut, .None, 81.0, 74.0, 88.0, 68.0)
+    let lids = shape(eddy, shut, INK, 3.4)
+
+    // He starts asleep, and show_mood wakes him.
+    AppKit.set_hidden(eyes, true)
+    AppKit.set_hidden(pupils, true)
+
+    // A layer keeps any named value, so the callbacks find the parts through the pool.
+    AppKit.keep(pool, eddy, text(c"eddy"))
+    AppKit.keep(pool, arm, text(c"arm"))
+    AppKit.keep(pool, eyes, text(c"eyes"))
+    AppKit.keep(pool, pupils, text(c"pupils"))
+    AppKit.keep(pool, lids, text(c"lids"))
+}
+
+const CURRENTS: u64 = 10
+const GAP: f64 = 30.0
+/// The lines bend by turns, so the water looks the same again after two of them.
+const REPEAT: f64 = 60.0
+
+priv fn draw_currents(pool: Obj) needs { AppKit } {
+    let dashes = list()
+    AppKit.push(dashes, number(46.0))
+    AppKit.push(dashes, number(34.0))
+    AppKit.push(dashes, number(90.0))
+    AppKit.push(dashes, number(30.0))
+    // One layer carries all lines, so scrolling moves a single thing.
+    let flow = AppKit.new(AppKit.class(c"CALayer"))
+    AppKit.set_frame(flow, box(0.0, 0.0, POOL.w, POOL.h))
+    AppKit.add_layer(pool, flow)
+    AppKit.keep(pool, flow, text(c"flow"))
+    for i in 0..CURRENTS {
+        let y = i.to_f64() * GAP - REPEAT
+        let path = AppKit.new_path()
+        AppKit.move_to(path, .None, -90.0, y)
+        for wave in 0..14u64 {
+            let x = -90.0 + wave.to_f64() * 50.0
+            let bend = if (wave + i) % 2 == 0 { 9.0 } else { -9.0 }
+            AppKit.curve_to(path, .None, x + 25.0, y + bend, x + 50.0, y)
+        }
+        let line = shape(flow, path, CURRENT, 3.0)
+        AppKit.set_dashes(line, dashes)
+        if !still() { turn(line, c"lineDashPhase", 200.0, if i % 2 == 0 { 9.0 } else { 12.0 }) }
+    }
+}
+
+priv fn turn(layer: Obj, path: std.ffi.CStr, to: f64, seconds: f64) needs { AppKit } {
+    let animation = AppKit.animation(AppKit.class(c"CABasicAnimation"), text(path))
+    AppKit.set_from(animation, number(0.0))
+    AppKit.set_to(animation, number(to))
+    AppKit.set_duration(animation, seconds)
+    AppKit.set_repeat(animation, 1000000.0)
+    AppKit.animate(layer, animation, text(c"turn"))
+}
+
+priv fn act(layer: Obj, path: std.ffi.CStr, seconds: f64, times: [f64], values: [f64]) needs { AppKit } {
+    let when = list()
+    let what = list()
+    for i in 0..times.len() {
+        AppKit.push(when, number(times[i]))
+        AppKit.push(what, number(values[i]))
+    }
+    let animation = AppKit.animation(AppKit.class(c"CAKeyframeAnimation"), text(path))
+    AppKit.set_times(animation, when)
+    AppKit.set_values(animation, what)
+    AppKit.set_duration(animation, seconds)
+    AppKit.animate(layer, animation, text(path))
+}
+
+priv fn still() -> bool needs { AppKit } { AppKit.reduce_motion(AppKit.workspace(AppKit.class(c"NSWorkspace"))) }
+
+/// Eddy splats against the left edge and floats back.
+priv fn splat(eddy: Obj) needs { AppKit } {
+    let times = [0.0f64, 0.18, 0.25, 0.36, 0.62, 1.0]
+    act(eddy, c"transform.translation.x", 0.95, times, [0.0, -222.0, -236.0, -222.0, -220.0, 0.0])
+    act(eddy, c"transform.scale.x", 0.95, times, [1.0, 1.0, 0.62, 1.05, 1.0, 1.0])
+    act(eddy, c"transform.scale.y", 0.95, times, [1.0, 1.0, 1.24, 0.97, 1.0, 1.0])
+}
+
+/// Eddy leaves on the right and comes back on the left, like a move to the next Space.
+priv fn dash(eddy: Obj) needs { AppKit } {
+    let times = [0.0f64, 0.45, 0.451, 0.85, 1.0]
+    act(eddy, c"transform.translation.x", 0.8, times, [0.0, 360.0, -360.0, 8.0, 0.0])
+    act(eddy, c"transform.scale.x", 0.8, times, [1.0, 1.18, 1.18, 1.0, 1.0])
+    act(eddy, c"transform.scale.y", 0.8, times, [1.0, 0.86, 0.86, 1.0, 1.0])
+}
+
+/// Eddy goes under and comes up again.
+priv fn surface(eddy: Obj) needs { AppKit } {
+    act(eddy, c"transform.translation.y", 1.0, [0.0f64, 0.3, 0.5, 0.8, 1.0], [0.0, 180.0, 180.0, -12.0, 0.0])
+}
+
+const GESTURE_SWITCH: i64 = 0
+const SNAP_SWITCH: i64 = 1
+const START_SWITCH: i64 = 2
+
+priv fn setting_name(which: i64) -> std.ffi.CStr { if which == GESTURE_SWITCH { c"gestures" } else { c"snap" } }
+
+priv fn is_on(which: i64) -> bool needs { Mac, AppKit, std.Unsafe } {
+    if which == START_SWITCH { AppKit.status(login_service()) == ENABLED } else { on(name(setting_name(which))) }
+}
+
+const TRACKPAD_TAG: i64 = 0
+const MOUSE_TAG: i64 = 1
+
+priv fn is_natural(device: i64) -> bool needs { Mac, std.Unsafe } {
+    let trackpad = device == TRACKPAD_TAG
+    natural(name(if trackpad { TRACKPAD } else { MOUSE }), trackpad)
+}
+
+/// What the page does, said in full, because "natural" alone means little.
+priv fn effect(device: i64, natural: bool) -> std.ffi.CStr {
+    if device == TRACKPAD_TAG {
+        if natural { c"Swipe up: page goes up" } else { c"Swipe up: page goes down" }
+    } else {
+        if natural { c"Roll up: page goes up" } else { c"Roll up: page goes down" }
+    }
+}
+
+priv fn part_name(device: i64) -> std.ffi.CStr { if device == TRACKPAD_TAG { c"fingers" } else { c"wheel" } }
+
+priv fn effect_name(device: i64) -> std.ffi.CStr { if device == TRACKPAD_TAG { c"trackpad effect" } else { c"mouse effect" } }
+
+/// macOS keeps this setting itself, and shows it under Login Items too.
+priv fn login_service() -> Obj needs { AppKit } {
+    AppKit.login_service(AppKit.class(c"SMAppService"), text(c"lt.muninas.eddy.background.plist"))
+}
+
+const ENABLED: i64 = 1
+const NEEDS_APPROVAL: i64 = 2
+
+/// Hands the background Eddy over to macOS, which starts it at login and after a crash, or takes it back.
+priv fn start_with_mac(on: bool) needs { Mac, AppKit, std.Unsafe } {
+    let service = login_service()
+    if on {
+        stop_background()
+        let _ = AppKit.register(service, .None)
+        // Switched off in System Settings earlier. Only the owner can switch it on again, there.
+        if AppKit.status(service) == NEEDS_APPROVAL { AppKit.open_login_settings(AppKit.class(c"SMAppService")) }
+    } else {
+        let _ = AppKit.unregister(service, .None)
+        let _ = waits_until(false)
+    }
+    if AppKit.status(service) != ENABLED { wake() }
+}
+
+priv fn stop_background() needs { Mac } {
+    let .Some(running) = Mac.find_port(.None, name(PORT)) else { return }
+    let _ = Mac.send(running, QUIT, .None, 1.0, 0.0, .None, .None)
+    Mac.release(running)
+    // The next one leaves at once if this one still holds the port.
+    let _ = waits_until(false)
+}
+
+/// Waits 2 seconds at most for the background Eddy to come up, or to be gone.
+priv fn waits_until(running: bool) -> bool needs { Mac } {
+    for _ in 0..40u32 {
+        if is_running() == running { return true }
+        let _ = Mac.sleep(50000)
+    }
+    false
+}
+
+priv fn is_running() -> bool needs { Mac } {
+    let .Some(port) = Mac.find_port(.None, name(PORT)) else { return false }
+    Mac.release(port)
+    true
+}
+
+priv fn show_switch(button: Obj, on: bool) needs { AppKit } {
+    let layer = AppKit.layer_of(button)
+    AppKit.set_background(AppKit.kept(layer, text(c"track")), paint(if on { DEEP } else { OFF }))
+    AppKit.set_position(AppKit.kept(layer, text(c"knob")), move Point { x: if on { 27.0 } else { 11.0 }, y: 11.0 })
+}
+
+/// Eddy sleeps while the background part is not running, or has nothing to do.
+priv fn show_mood(pool: Obj, running: bool) needs { Mac, AppKit, std.Unsafe } {
+    let system = on(name(SYSTEM))
+    let asleep = !running || is_natural(TRACKPAD_TAG) == system && is_natural(MOUSE_TAG) == system && !is_on(GESTURE_SWITCH) && !is_on(SNAP_SWITCH)
+    if AppKit.hidden(AppKit.kept(pool, text(c"eyes"))) == asleep { return }
+    AppKit.set_hidden(AppKit.kept(pool, text(c"eyes")), asleep)
+    AppKit.set_hidden(AppKit.kept(pool, text(c"pupils")), asleep)
+    AppKit.set_hidden(AppKit.kept(pool, text(c"lids")), !asleep)
+    let arm = AppKit.kept(pool, text(c"arm"))
+    if asleep || still() {
+        AppKit.stop(arm, text(c"turn"))
+    } else {
+        turn(arm, c"transform.rotation.z", -6.283185307179586, 9.0)
+    }
+}
+
+/// The offset of the water after a scroll, kept within one repeat.
+pub fn wrap(y: f64) -> f64 {
+    let left = y
+    while left >= REPEAT { left -= REPEAT }
+    while left < 0.0 { left += REPEAT }
+    left
+}
+
+/// Scrolls the water. A wheel notch is one big step, so it glides there.
+priv fn scroll_water(pool: Obj, distance: f64, glide: bool) needs { AppKit } {
+    let flow = AppKit.kept(pool, text(c"flow"))
+    let middle = POOL.h / 2.0
+    let y = wrap(AppKit.position(flow).y - middle + distance)
+    let transaction = AppKit.class(c"CATransaction")
+    AppKit.begin(transaction)
+    AppKit.set_instant(transaction, true)
+    AppKit.set_position(flow, move Point { x: POOL.w / 2.0, y: middle + y })
+    AppKit.commit(transaction)
+    if !glide { return }
+    let animation = AppKit.animation(AppKit.class(c"CABasicAnimation"), text(c"position.y"))
+    AppKit.set_from(animation, number(-distance))
+    AppKit.set_to(animation, number(0.0))
+    AppKit.set_additive(animation, true)
+    AppKit.set_duration(animation, 0.25)
+    AppKit.animate_too(flow, animation, .None)
+}
+
+priv fn push(layer: Obj, distance: f64, seconds: f64) needs { AppKit } {
+    let steps = list()
+    for part in [0.0f64, 0.8, 1.0, 0.7, 0.35, 0.1, 0.0] { AppKit.push(steps, number(distance * part)) }
+    let animation = AppKit.animation(AppKit.class(c"CAKeyframeAnimation"), text(c"transform.translation.y"))
+    AppKit.set_values(animation, steps)
+    AppKit.set_additive(animation, true)
+    AppKit.set_duration(animation, seconds)
+    AppKit.animate_too(layer, animation, .None)
+}
+
+priv fn limit(x: f64, most: f64) -> f64 { if x > most { most } else if x < -most { -most } else { x } }
+
+priv fn show_scroll(root: Obj, device: i64, distance: f64, glide: bool) needs { Mac, AppKit, std.Unsafe } {
+    let pool = AppKit.kept(root, text(c"pool"))
+    scroll_water(pool, distance, glide)
+    if still() { return }
+    push(AppKit.kept(pool, text(c"eddy")), limit(distance * 0.3, if glide { 14.0 } else { 4.0 }), 0.6)
+    let hand = if is_natural(device) { distance } else { -distance }
+    push(AppKit.kept(root, text(part_name(device))), limit(hand * 0.3, if glide { 5.0 } else { 1.5 }), 0.3)
+}
+
+/// The view sees scrolls after the background Eddy, so this is the direction every app gets.
+@c_fn("eddy_on_scroll")
+pub fn on_scroll(_self: Obj, _selector: std.ffi.Ptr<u8>, event: Obj) -> bool {
+    provide { Mac, AppKit, std.Unsafe } {
+        let root = AppKit.layer_of(AppKit.content(AppKit.window_of(event)))
+        let trackpad = AppKit.precise(event)
+        let distance = AppKit.scrolled(event)
+        if distance != 0.0 {
+            show_scroll(root, if trackpad { TRACKPAD_TAG } else { MOUSE_TAG }, if trackpad { distance } else { distance * 14.0 }, !trackpad)
+        }
+    }
+    true
+}
+
+/// A direction was chosen. Shows one swipe or roll upwards with it.
+@c_fn("eddy_on_choose")
+pub fn on_choose(_self: Obj, _selector: std.ffi.Ptr<u8>, choice: Obj) -> bool {
+    provide { Mac, AppKit, std.Unsafe } {
+        let device = AppKit.tag(choice)
+        let natural = AppKit.selected(choice) == 0
+        save(if device == TRACKPAD_TAG { TRACKPAD } else { MOUSE }, natural)
+        let root = AppKit.layer_of(AppKit.content(AppKit.window_of(choice)))
+        AppKit.set_text(AppKit.kept(root, text(effect_name(device))), text(effect(device, natural)))
+        show_status(root)
+        show_scroll(root, device, if natural { -45.0 } else { 45.0 }, true)
+    }
+    true
+}
+
+@c_fn("eddy_on_press")
+pub fn on_press(_self: Obj, _selector: std.ffi.Ptr<u8>, event: Obj) -> bool {
+    provide { Mac, AppKit, std.Unsafe } {
+        AppKit.set_number(AppKit.defaults(AppKit.class(c"NSUserDefaults")), AppKit.button_number(event), text(BUTTON_KEY))
+        let _ = Mac.save_settings(Mac.this_app().read())
+        show_button(AppKit.layer_of(AppKit.content(AppKit.window_of(event))))
+    }
+    true
+}
+
+priv fn show_button(root: Obj) needs { Mac, AppKit, std.Unsafe } {
+    let button = gesture_button(name(BUTTON_KEY))
+    let title = match button { 2 => c"Middle button", BACK => c"Back button", FORWARD => c"Forward button", _ => c"Extra button" }
+    AppKit.set_text(AppKit.kept(root, text(c"button")), text(title))
+    AppKit.set_background(AppKit.kept(root, text(c"back")), paint(if button == BACK { RED } else { INK }))
+    AppKit.set_background(AppKit.kept(root, text(c"forward")), paint(if button == FORWARD { RED } else { INK }))
+}
+
+const BACK: i64 = 3
+
+priv fn save(key: std.ffi.CStr, value: bool) needs { Mac, AppKit, std.Unsafe } {
+    AppKit.set_bool(AppKit.defaults(AppKit.class(c"NSUserDefaults")), value, text(key))
+    let _ = Mac.save_settings(Mac.this_app().read())
+}
+
+/// 0 when the background Eddy is not running, 1 when it waits for permission, 2 when it works.
+priv fn health() -> u8 needs { Mac, std.Unsafe } {
+    let .Some(running) = Mac.find_port(.None, name(PORT)) else { return 0 }
+    defer Mac.release(running)
+    let reply: Option<std.ffi.Ptr<u8>> = .None
+    let _ = Mac.ask(running, ASK_READY, .None, 1.0, 1.0, .Some(Mac.default_mode().read()), mut reply)
+    if reply is .Some(data) {
+        let yes = Mac.data_length(data) > 0
+        Mac.release(data)
+        if yes { return 2 }
+    }
+    1
+}
+
+priv fn show_status(root: Obj) needs { Mac, AppKit, std.Unsafe } {
+    let state = health()
+    if state != 0 { ask(root, state == 1) }
+    show_mood(AppKit.kept(root, text(c"pool")), state != 0)
+    AppKit.set_text(AppKit.kept(root, text(c"hint")), text(if state == 0 { c"Eddy is waking up" } else { c"Scroll here to try it" }))
+}
+
+@c_fn("eddy_on_flip")
+pub fn on_flip(_self: Obj, _selector: std.ffi.Ptr<u8>, button: Obj) -> bool {
+    provide { Mac, AppKit, std.Unsafe } {
+        let which = AppKit.tag(button)
+        let on = AppKit.state(button) == 1
+        if which == START_SWITCH {
+            start_with_mac(on)
+            on = is_on(which)
+            AppKit.set_state(button, if on { 1 } else { 0 })
+        } else {
+            save(setting_name(which), on)
+        }
+        show_switch(button, on)
+        let root = AppKit.layer_of(AppKit.content(AppKit.window_of(button)))
+        let pool = AppKit.kept(root, text(c"pool"))
+        show_status(root)
+        if on && !still() {
+            let eddy = AppKit.kept(pool, text(c"eddy"))
+            if which == SNAP_SWITCH { splat(eddy) }
+            if which == GESTURE_SWITCH { dash(eddy) }
+            if which == START_SWITCH { surface(eddy) }
+        }
+    }
+    true
+}
+
+@c_fn("eddy_on_quit")
+pub fn on_quit(_self: Obj, _selector: std.ffi.Ptr<u8>, _sender: Obj) -> bool {
+    provide { Mac, AppKit } {
+        stop_background()
+        AppKit.terminate(AppKit.shared_application(AppKit.class(c"NSApplication")), .None)
+    }
+    true
+}
+
+@c_fn("eddy_on_move")
+pub fn on_move(_self: Obj, _selector: std.ffi.Ptr<u8>, event: Obj) -> bool {
+    provide { AppKit } {
+        let p = AppKit.pointer(event)
+        let look = glance(p.x - POOL.x - HOME.x, HEIGHT - p.y - POOL.y - HOME.y)
+        let root = AppKit.layer_of(AppKit.content(AppKit.window_of(event)))
+        let pupils = AppKit.kept(AppKit.kept(root, text(c"pool")), text(c"pupils"))
+        AppKit.set_position(pupils, move Point { x: 70.0 + look.x, y: 70.0 + look.y })
+    }
+    true
+}
+
+/// How far the pupils move for a pointer this far away. At most 4 points, so they stay in the eyes.
+pub fn glance(x: f64, y: f64) -> Point needs { AppKit } {
+    let far = AppKit.hypot(x, y)
+    if far < 1.0 { return Point { x: 0.0, y: 0.0 } }
+    let reach = if far > 48.0 { 4.0 } else { far / 12.0 }
+    Point { x: x / far * reach, y: y / far * reach }
+}
+
+@c_fn("eddy_on_tick")
+pub fn on_tick(_self: Obj, _selector: std.ffi.Ptr<u8>, timer: Obj) -> bool {
+    provide { Mac, AppKit, std.Unsafe } {
+        let window = AppKit.info(timer)
+        let root = AppKit.layer_of(AppKit.content(window))
+        show_status(root)
+        if AppKit.hidden(AppKit.kept(root, text(c"ask"))) {
+            AppKit.set_level(window, 0)
+        } else if AppKit.tag(AppKit.kept(root, text(c"open"))) == OPENING && settings_frame() is .Some(settings) {
+            // System Settings forgets the address when it was not open yet, so it gets it again.
+            open_list()
+            AppKit.move_window(window, beside(settings))
+            AppKit.set_tag(AppKit.kept(root, text(c"open")), 0)
+        }
+    }
+    true
+}
+
+/// Swaps the settings for the request, and back once Eddy is allowed.
+priv fn ask(root: Obj, needed: bool) needs { AppKit } {
+    let request = AppKit.kept(root, text(c"ask"))
+    if AppKit.hidden(request) != needed { return }
+    AppKit.set_hidden(request, !needed)
+    AppKit.set_hidden(AppKit.kept(root, text(c"grip")), !needed)
+    AppKit.set_hidden(AppKit.kept(root, text(c"settings")), needed)
+    AppKit.set_hidden(AppKit.kept(root, text(c"devices")), needed)
+    if !needed && !still() { surface(AppKit.kept(AppKit.kept(root, text(c"pool")), text(c"eddy"))) }
+}
+
+priv fn open_list() needs { AppKit } {
+    let address = AppKit.url(AppKit.class(c"NSURL"), text(c"x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Accessibility"))
+    let _ = AppKit.open_url(AppKit.workspace(AppKit.class(c"NSWorkspace")), address)
+}
+
+/// The button's tag while the window still has to move next to System Settings.
+const OPENING: i64 = 1
+
+/// Opens the list and keeps Eddy above it, ready to be dragged in.
+@c_fn("eddy_on_ask")
+pub fn on_ask(_self: Obj, _selector: std.ffi.Ptr<u8>, button: Obj) -> bool {
+    provide { Mac, AppKit, std.Unsafe } {
+        AppKit.set_level(AppKit.window_of(button), 3)
+        AppKit.set_tag(button, OPENING)
+        open_list()
+    }
+    true
+}
+
+/// Eddy is dragged out of the water as the app itself, which System Settings takes into its list.
+@c_fn("eddy_on_pull")
+pub fn on_pull(view: Obj, _selector: std.ffi.Ptr<u8>, event: Obj) -> bool {
+    provide { AppKit } {
+        let bundle = AppKit.bundle(AppKit.class(c"NSBundle"))
+        let item = AppKit.init_item(AppKit.alloc(AppKit.class(c"NSDraggingItem")), AppKit.bundle_url(bundle))
+        let p = AppKit.pointer(event)
+        let image = AppKit.icon(AppKit.workspace(AppKit.class(c"NSWorkspace")), AppKit.bundle_path(bundle))
+        AppKit.set_dragged(item, box(p.x - POOL.x - 48.0, p.y - (HEIGHT - POOL.y - POOL.h) - 48.0, 96.0, 96.0), image)
+        let items = list()
+        AppKit.push(items, item)
+        let _ = AppKit.pull_out(view, items, event, view)
+        AppKit.set_hidden(eddy_in(view), true)
+    }
+    true
+}
+
+priv fn eddy_in(view: Obj) -> Obj needs { AppKit } {
+    let root = AppKit.layer_of(AppKit.content(AppKit.window_of(view)))
+    AppKit.kept(AppKit.kept(root, text(c"pool")), text(c"eddy"))
+}
+
+/// 1 stands for a copy: the app stays where it is.
+@c_fn("eddy_on_pull_kind")
+pub fn on_pull_kind(_self: Obj, _selector: std.ffi.Ptr<u8>, _session: Obj, _place: i64) -> u64 { 1 }
+
+@c_fn("eddy_on_pull_end")
+pub fn on_pull_end(view: Obj, _selector: std.ffi.Ptr<u8>, _session: Obj, _x: f64, _y: f64, _result: u64) {
+    provide { AppKit } { AppKit.set_hidden(eddy_in(view), false) }
+}
+
+// AppKit passes these a third argument that may be nil, or none at all, so they take none.
+@c_fn("eddy_yes")
+pub fn yes(_self: Obj, _selector: std.ffi.Ptr<u8>) -> bool { true }
+
+@c_fn("eddy_no")
+pub fn no(_self: Obj, _selector: std.ffi.Ptr<u8>) -> bool { false }
+
+/// Where System Settings is, measured from the top left of the main display.
+priv fn settings_frame() -> Option<Frame> needs { Mac, AppKit, std.Unsafe } {
+    let .Some(settings) = AppKit.first(AppKit.running(AppKit.class(c"NSRunningApplication"), text(c"com.apple.systempreferences"))) else { return .None }
+    let process = AppKit.kept(settings, text(c"processIdentifier"))
+    let .Some(windows) = Mac.window_info(1, 0) else { return .None }
+    defer Mac.release(windows)
+    for i in 0..Mac.array_count(windows) {
+        let window = Mac.array_get(windows, i)
+        let .Some(owner) = Mac.dict_get(window, Mac.owner_key().read()) else { continue }
+        if !Mac.same(owner, process) { continue }
+        let .Some(bounds) = Mac.dict_get(window, Mac.bounds_key().read()) else { continue }
+        let f = Frame { x: 0.0, y: 0.0, w: 0.0, h: 0.0 }
+        if Mac.read_frame(bounds, mut f) && f.w > 300.0 && f.h > 200.0 { return .Some(f) }
+    }
+    .None
+}
+
+/// The corner for Eddy's window: right of System Settings, else left of it, else over its right side.
+priv fn beside(s: Frame) -> Point needs { Mac } {
+    let right = s.x + s.w + 12.0
+    let left = s.x - WIDTH - 12.0
+    let x = if !off_screen(right + WIDTH, s.y + 40.0) { right } else if !off_screen(left, s.y + 40.0) { left } else { s.x + s.w - WIDTH - 12.0 }
+    // AppKit measures from the bottom of the main display.
+    Point { x, y: Mac.display_height(Mac.main_display()).to_f64() - s.y - HEIGHT - 40.0 }
+}
+
+/// A main button is filled, any other is only its title.
+priv fn add_button(view: Obj, target: Obj, action: std.ffi.CStr, title: std.ffi.CStr, move place: Frame, main: bool) -> Obj needs { AppKit } {
+    let button = AppKit.button(AppKit.class(c"NSButton"), text(title), target, AppKit.selector(action))
+    AppKit.set_bordered(button, false)
+    AppKit.set_font(button, font(13.0, 0.3))
+    AppKit.set_tint(button, AppKit.with_color(AppKit.class(c"NSColor"), paint(if main { WHITE } else { SOFT_INK })))
+    AppKit.set_frame(button, move place)
+    AppKit.add_view(view, button)
+    if main {
+        AppKit.set_wants_layer(button, true)
+        AppKit.set_background(AppKit.layer_of(button), paint(DEEP))
+        AppKit.set_radius(AppKit.layer_of(button), 8.0)
+    }
+    button
+}
+
+/// The request shown instead of the settings while macOS does not let Eddy work.
+priv fn draw_request(root: Obj, view: Obj, target: Obj) needs { AppKit } {
+    let _ = write(view, c"Eddy needs your OK", at(116.0, 212.0, 328.0, 22.0), 17.0, 0.4, INK)
+    let _ = write(view, c"macOS only lets apps you trust handle scrolling\nand windows.", at(116.0, 238.0, 328.0, 34.0), 13.0, 0.0, SOFT_INK)
+    let open = add_button(view, target, c"ask:", c"Open the list", at(118.0, 282.0, 324.0, 36.0), true)
+    AppKit.keep(root, open, text(c"open"))
+    let _ = write(view, c"Then drag Eddy out of the water and into the list.", at(116.0, 328.0, 328.0, 20.0), 13.0, 0.3, INK)
+    let _ = write(view, c"Already in the list? Just switch him on.", at(116.0, 349.0, 328.0, 18.0), 12.0, 0.0, SOFT_INK)
+}
+
+priv fn sheet(root: Obj, view: Obj, key: std.ffi.CStr, hidden: bool) -> Obj needs { AppKit } {
+    let sheet = AppKit.init_view(AppKit.alloc(AppKit.class(c"NSView")), box(0.0, 0.0, WIDTH, HEIGHT))
+    AppKit.set_hidden(sheet, hidden)
+    AppKit.add_view(view, sheet)
+    AppKit.keep(root, sheet, text(key))
+    sheet
+}
+
+priv fn draw_grip(root: Obj, view: Obj) needs { AppKit } {
+    let class = AppKit.new_class(AppKit.class(c"NSView"), c"EddyGrip", 0)
+    method(class, c"mouseDragged:", AppKit.on_pull())
+    let _ = AppKit.add_answer(class, AppKit.selector(c"acceptsFirstMouse:"), AppKit.yes(), c"B@:@")
+    // Dragging here moves Eddy, not the window.
+    let _ = AppKit.add_answer(class, AppKit.selector(c"mouseDownCanMoveWindow"), AppKit.no(), c"B@:")
+    let _ = AppKit.add_mask_method(class, AppKit.selector(c"draggingSession:sourceOperationMaskForDraggingContext:"), AppKit.on_pull_kind(), c"Q@:@q")
+    let _ = AppKit.add_end_method(class, AppKit.selector(c"draggingSession:endedAtPoint:operation:"), AppKit.on_pull_end(), c"v@:@{CGPoint=dd}Q")
+    AppKit.add_class(class)
+    let grip = AppKit.init_view(AppKit.alloc(class), at(POOL.x, POOL.y, POOL.w, POOL.h))
+    AppKit.set_hidden(grip, true)
+    AppKit.add_view(view, grip)
+    AppKit.keep(root, grip, text(c"grip"))
+}
+
+/// A trackpad with two fingers on it and a mouse, seen from above. The red parts move, or are in use.
+priv fn draw_devices(root: Obj, water: Obj) needs { AppKit } {
+    let pad = block(water, box(72.0, 46.0, 108.0, 82.0), WHITE, 13.0)
+    AppKit.set_masks(pad, true)
+    AppKit.keep(root, shape(pad, dots(43.0, 65.0, 41.0, 7.0), RED, 0.0), text(part_name(TRACKPAD_TAG)))
+    // The side buttons stick out a little, so they are drawn first.
+    AppKit.keep(root, block(water, box(395.0, 64.0, 16.0, 22.0), INK, 4.0), text(c"forward"))
+    AppKit.keep(root, block(water, box(395.0, 90.0, 16.0, 22.0), INK, 4.0), text(c"back"))
+    let mouse = block(water, box(403.0, 34.0, 62.0, 106.0), WHITE, 31.0)
+    AppKit.keep(root, block(mouse, box(26.0, 17.0, 10.0, 24.0), RED, 5.0), text(part_name(MOUSE_TAG)))
+}
+
+priv fn add_device(root: Obj, view: Obj, target: Obj, device: i64, title: std.ffi.CStr, x: f64) needs { Mac, AppKit, std.Unsafe } {
+    let natural = is_natural(device)
+    let _ = write(view, title, at(x - 2.0, 210.0, COLUMN, 20.0), 15.0, 0.4, INK)
+    AppKit.keep(root, write(view, effect(device, natural), at(x - 2.0, 268.0, COLUMN, 16.0), 12.0, 0.0, SOFT_INK), text(effect_name(device)))
+    let labels = list()
+    AppKit.push(labels, text(c"Natural"))
+    AppKit.push(labels, text(c"Classic"))
+    let choice = AppKit.choice(AppKit.class(c"NSSegmentedControl"), labels, 0, target, AppKit.selector(c"choose:"))
+    AppKit.set_tag(choice, device)
+    AppKit.select(choice, if natural { 0 } else { 1 })
+    AppKit.set_font(choice, font(12.0, 0.2))
+    AppKit.set_selected_color(choice, AppKit.with_color(AppKit.class(c"NSColor"), paint(DEEP)))
+    AppKit.set_spoken(choice, text(title))
+    AppKit.set_frame(choice, at(x, 235.0, COLUMN, 28.0))
+    AppKit.add_view(view, choice)
+}
+
+/// A switch with its title and details. `place` is measured from the top left of the window.
+priv fn add_switch(root: Obj, view: Obj, target: Obj, which: i64, title: std.ffi.CStr, detail: std.ffi.CStr, move place: Frame) needs { Mac, AppKit, std.Unsafe } {
+    let label = write(view, title, at(place.x - 2.0, place.y + 2.0, place.w - 44.0, 18.0), 13.0, 0.4, INK)
+    if which == GESTURE_SWITCH { AppKit.keep(root, label, text(c"button")) }
+    let _ = write(view, detail, at(place.x - 2.0, place.y + 22.0, place.w, place.h - 22.0), 12.0, 0.0, SOFT_INK)
+    // The whole block is one invisible button, so macOS handles clicks, keys and VoiceOver.
+    let button = AppKit.button(AppKit.class(c"NSButton"), text(title), target, AppKit.selector(c"flip:"))
+    // Push on, push off. A checkbox would only take clicks on its title, not on the switch.
+    AppKit.set_type(button, 1)
+    AppKit.set_transparent(button, true)
+    AppKit.set_tag(button, which)
+    AppKit.set_state(button, if is_on(which) { 1 } else { 0 })
+    AppKit.set_spoken(button, text(if which == GESTURE_SWITCH { c"Drag with a mouse button" } else { title }))
+    AppKit.set_frame(button, at(place.x, place.y, place.w, place.h))
+    AppKit.set_wants_layer(button, true)
+    AppKit.add_view(view, button)
+    let layer = AppKit.layer_of(button)
+    let track = block(layer, box(place.w - 38.0, 0.0, 38.0, 22.0), OFF, 11.0)
+    AppKit.keep(layer, track, text(c"track"))
+    AppKit.keep(layer, block(track, box(2.0, 2.0, 18.0, 18.0), WHITE, 9.0), text(c"knob"))
+    show_switch(button, is_on(which))
+}
+
+priv fn method(class: Obj, name: std.ffi.CStr, body: std.ffi.CFn<fn(Obj, std.ffi.Ptr<u8>, Obj) -> bool>) needs { AppKit } {
+    let _ = AppKit.add_method(class, AppKit.selector(name), body, c"B@:@")
+}
+
+priv fn wake() needs { Mac, AppKit, std.Unsafe } {
+    if is_running() { return }
+    if is_on(START_SWITCH) {
+        // It was quit. macOS has to start it, or it would not come back after a crash.
+        launch(text(c"/bin/launchctl"), [text(c"start"), text(c"lt.muninas.eddy.background")])
+        if waits_until(true) { return }
+        // macOS still looks for him where he was before he was moved. Signing up again tells it the new place.
+        let service = login_service()
+        let _ = AppKit.unregister(service, .None)
+        let _ = AppKit.register(service, .None)
+        if waits_until(true) { return }
+    }
+    launch(AppKit.path(AppKit.bundle(AppKit.class(c"NSBundle"))), [text(c"background")])
+}
+
+priv fn launch(program: Obj, words: [Obj]) needs { AppKit } {
+    let arguments = list()
+    for word in words { AppKit.push(arguments, word) }
+    let _ = AppKit.launch(AppKit.class(c"NSTask"), program, arguments)
+}
+
+/// Whether nothing can be written where this is. That is so on the disk image Eddy comes on, and in the hidden place
+/// macOS runs a downloaded app from until it is moved. Started from there, he would keep the disk from being ejected
+/// and be gone after a restart.
+pub fn read_only(place: Obj) -> bool needs { AppKit } {
+    let fact: Option<Obj> = .None
+    let _ = AppKit.file_fact(place, text(c"NSURLVolumeIsReadOnlyKey"), mut fact, .None)
+    if fact is .Some(yes) { AppKit.truth(yes) } else { false }
+}
+
+priv fn draw_move(view: Obj, window: Obj) needs { AppKit } {
+    let _ = write(view, c"Drag Eddy into Applications first", at(116.0, 244.0, 328.0, 22.0), 17.0, 0.4, INK)
+    let _ = write(view, c"He can't work from the disk he came on. Drag him into\nApplications, then open him there.", at(116.0, 272.0, 340.0, 34.0), 13.0, 0.0, SOFT_INK)
+    let close = add_button(view, window, c"performClose:", c"Close", at(452.0, 388.0, 80.0, 28.0), true)
+    AppKit.set_key(close, text(c"\r"))
+}
+
+priv fn open_window() needs { AppKit } {
+    launch(text(c"/usr/bin/open"), [AppKit.bundle_path(AppKit.bundle(AppKit.class(c"NSBundle")))])
+}
+
+/// Shows the window. Closing it ends this process.
+priv fn show_window() needs { Mac, AppKit, std.Unsafe } {
+    let loose = read_only(AppKit.bundle_url(AppKit.bundle(AppKit.class(c"NSBundle"))))
+    if !loose { wake() }
+    let app = AppKit.shared_application(AppKit.class(c"NSApplication"))
+    // In the Dock and Command-Tab while the window is open. Info.plist hides the background part.
+    let _ = AppKit.set_policy(app, 0)
+
+    let class = AppKit.new_class(AppKit.class(c"NSResponder"), c"EddyWindow", 0)
+    method(class, c"flip:", AppKit.on_flip())
+    method(class, c"choose:", AppKit.on_choose())
+    method(class, c"scrollWheel:", AppKit.on_scroll())
+    method(class, c"otherMouseDown:", AppKit.on_press())
+    method(class, c"quit:", AppKit.on_quit())
+    method(class, c"ask:", AppKit.on_ask())
+    method(class, c"mouseMoved:", AppKit.on_move())
+    method(class, c"tick:", AppKit.on_tick())
+    let _ = AppKit.add_answer(class, AppKit.selector(c"applicationShouldTerminateAfterLastWindowClosed:"), AppKit.yes(), c"B@:@")
+    AppKit.add_class(class)
+    let target = AppKit.new(class)
+    AppKit.set_delegate(app, target)
+
+    // Titled, closable, and drawn up to the top edge.
+    let window = AppKit.init_window(AppKit.alloc(AppKit.class(c"NSWindow")), box(0.0, 0.0, WIDTH, HEIGHT), 0x8003, 2, false)
+    AppKit.set_title(window, text(c"Eddy"))
+    AppKit.set_title_visibility(window, 1)
+    AppKit.set_clear_titlebar(window, true)
+    AppKit.set_movable(window, true)
+    AppKit.set_appearance(window, AppKit.appearance(AppKit.class(c"NSAppearance"), text(c"NSAppearanceNameAqua")))
+    AppKit.set_hidden(AppKit.window_button(window, 1), true)
+    AppKit.set_hidden(AppKit.window_button(window, 2), true)
+
+    let view = AppKit.content(window)
+    AppKit.set_wants_layer(view, true)
+    let root = AppKit.layer_of(view)
+    AppKit.set_background(root, paint(PAPER))
+    let pool = block(root, at(POOL.x, POOL.y, POOL.w, POOL.h), WATER, 0.0)
+    // In the water, layers are measured from the top left too.
+    AppKit.set_flipped(pool, true)
+    AppKit.set_masks(pool, true)
+    AppKit.keep(root, pool, text(c"pool"))
+    let _ = block(root, at(LEFT_COLUMN, 376.0, WIDTH - LEFT_COLUMN * 2.0, 1.0), LINE, 0.0)
+    draw_currents(pool)
+    let devices = AppKit.new(AppKit.class(c"CALayer"))
+    AppKit.set_frame(devices, box(0.0, 0.0, POOL.w, POOL.h))
+    AppKit.add_layer(pool, devices)
+    AppKit.keep(root, devices, text(c"devices"))
+    draw_devices(root, devices)
+    draw_eddy(pool)
+
+    let settings = sheet(root, view, c"settings", false)
+    let request = sheet(root, view, c"ask", true)
+    draw_request(root, request, target)
+    draw_grip(root, view)
+    let hint = write(settings, c"Scroll here to try it", at(POOL.x, POOL.y + POOL.h - 24.0, POOL.w, 16.0), 12.0, 0.2, SOFT_INK)
+    AppKit.set_alignment(hint, 1)
+    AppKit.keep(root, hint, text(c"hint"))
+    add_device(root, settings, target, TRACKPAD_TAG, c"Trackpad", LEFT_COLUMN)
+    add_device(root, settings, target, MOUSE_TAG, c"Mouse", RIGHT_COLUMN)
+    add_switch(root, settings, target, SNAP_SWITCH, c"Fast snapping", c"Windows snap at the edge of the\nscreen without the wait.", box(LEFT_COLUMN, 304.0, COLUMN, 56.0))
+    add_switch(root, settings, target, GESTURE_SWITCH, c"", c"Hold and pull for Spaces and windows.\nPress another button to change it.", box(RIGHT_COLUMN, 304.0, COLUMN, 56.0))
+    add_switch(root, settings, target, START_SWITCH, c"Start at login", c"", box(LEFT_COLUMN, 391.0, COLUMN, 22.0))
+    show_button(root)
+
+    // Done is the main one. Quitting stops everything Eddy does, so it stays in the background.
+    let done = add_button(settings, window, c"performClose:", c"Done", at(452.0, 388.0, 80.0, 28.0), true)
+    if !loose { AppKit.set_key(done, text(c"\r")) }
+    let _ = add_button(settings, target, c"quit:", c"Quit Eddy", at(362.0, 388.0, 80.0, 28.0), false)
+    let _ = add_button(request, target, c"quit:", c"Quit Eddy", at(452.0, 388.0, 80.0, 28.0), false)
+
+    // Command-Q only ends the window, like the Dock's own Quit. The button stops the background part too.
+    let bar = AppKit.new(AppKit.class(c"NSMenu"))
+    let menu = AppKit.new(AppKit.class(c"NSMenu"))
+    AppKit.set_submenu(AppKit.add_item(bar, text(c""), AppKit.selector(c"flip:"), text(c"")), menu)
+    let _ = AppKit.add_item(menu, text(c"Close"), AppKit.selector(c"performClose:"), text(c"w"))
+    let _ = AppKit.add_item(menu, text(c"Close and Keep Eddy Running"), AppKit.selector(c"terminate:"), text(c"q"))
+    AppKit.set_main_menu(app, bar)
+
+    if loose {
+        AppKit.set_hidden(settings, true)
+        AppKit.set_hidden(devices, true)
+        draw_move(sheet(root, view, c"move", false), window)
+    }
+
+    // Pointer moves, always, over the whole view.
+    AppKit.track(view, AppKit.init_tracking(AppKit.alloc(AppKit.class(c"NSTrackingArea")), box(0.0, 0.0, WIDTH, HEIGHT), 0x282, target, .None))
+    if !loose {
+        show_status(root)
+        let _ = AppKit.every(AppKit.class(c"NSTimer"), 1.0, target, AppKit.selector(c"tick:"), .Some(window), true)
+    }
+    // Scrolls nobody else takes end up here.
+    AppKit.set_next(window, target)
+    AppKit.center(window)
+    AppKit.show(window, .None)
+    AppKit.activate(app, true)
+    AppKit.run(app)
+}

@@ -1,0 +1,422 @@
+/// Gives the trackpad and the mouse wheel a scroll direction each, and turns a drag with an extra mouse button into a move
+/// between Spaces, to Mission Control or to App Exposé. Windows dragged to a screen edge snap at once.
+namespace eddy
+
+pub extern service Mac {
+    fn tap_create(place: u32, position: u32, options: u32, mask: u64, callback: std.ffi.CFn<fn(Option<std.ffi.Ptr<u8>>, u32, Option<std.ffi.Ptr<u8>>, std.ffi.MutPtr<State>) -> Option<std.ffi.Ptr<u8>>>, context: std.ffi.MutPtr<State>) -> Option<std.ffi.Ptr<u8>> = "CGEventTapCreate";
+    fn get_int(event: std.ffi.Ptr<u8>, field: u32) -> i64 = "CGEventGetIntegerValueField";
+    fn set_int(event: std.ffi.Ptr<u8>, field: u32, value: i64) = "CGEventSetIntegerValueField";
+    fn get_double(event: std.ffi.Ptr<u8>, field: u32) -> f64 = "CGEventGetDoubleValueField";
+    fn set_double(event: std.ffi.Ptr<u8>, field: u32, value: f64) = "CGEventSetDoubleValueField";
+    fn copy_hid(event: std.ffi.Ptr<u8>) -> Option<std.ffi.Ptr<u8>> = "CGEventCopyIOHIDEvent";
+    fn get_hid(event: std.ffi.Ptr<u8>, field: u32) -> f64 = "IOHIDEventGetFloatValue";
+    fn set_hid(event: std.ffi.Ptr<u8>, field: u32, value: f64) = "IOHIDEventSetFloatValue";
+    fn tap_post(proxy: std.ffi.Ptr<u8>, event: std.ffi.Ptr<u8>) = "CGEventTapPostEvent";
+    fn copy(event: std.ffi.Ptr<u8>) -> Option<std.ffi.Ptr<u8>> = "CGEventCreateCopy";
+    fn new_key(source: Option<std.ffi.Ptr<u8>>, key: u16, down: bool) -> Option<std.ffi.Ptr<u8>> = "CGEventCreateKeyboardEvent";
+    fn set_flags(event: std.ffi.Ptr<u8>, flags: u64) = "CGEventSetFlags";
+    fn post(place: u32, event: std.ffi.Ptr<u8>) = "CGEventPost";
+    fn get_flags(event: std.ffi.Ptr<u8>) -> u64 = "CGEventGetFlags";
+    fn location(event: std.ffi.Ptr<u8>) -> Point = "CGEventGetLocation";
+    fn displays_at(move point: Point, max: u32, displays: Option<std.ffi.Ptr<u8>>, mut count: u32) -> i32 = "CGGetDisplaysWithPoint";
+    fn window_info(options: u32, window: u32) -> Option<std.ffi.Ptr<u8>> = "CGWindowListCopyWindowInfo";
+    fn array_count(array: std.ffi.Ptr<u8>) -> i64 = "CFArrayGetCount";
+    fn array_get(array: std.ffi.Ptr<u8>, index: i64) -> std.ffi.Ptr<u8> = "CFArrayGetValueAtIndex";
+    fn dict_get(dict: std.ffi.Ptr<u8>, key: std.ffi.Ptr<u8>) -> Option<std.ffi.Ptr<u8>> = "CFDictionaryGetValue";
+    fn read_frame(dict: std.ffi.Ptr<u8>, mut frame: Frame) -> bool = "CGRectMakeWithDictionaryRepresentation";
+    @c_symbol("kCGWindowBounds")
+    fn bounds_key() -> std.ffi.Ptr<std.ffi.Ptr<u8>>;
+    @c_symbol("kCGWindowOwnerPID")
+    fn owner_key() -> std.ffi.Ptr<std.ffi.Ptr<u8>>;
+    fn same(one: std.ffi.Ptr<u8>, other: Obj) -> bool = "CFEqual";
+    fn main_display() -> u32 = "CGMainDisplayID";
+    fn display_height(display: u32) -> u64 = "CGDisplayPixelsHigh";
+    fn new_string(allocator: Option<std.ffi.Ptr<u8>>, text: std.ffi.CStr, encoding: u32) -> std.ffi.Ptr<u8> = "CFStringCreateWithCString";
+    fn setting(name: std.ffi.Ptr<u8>, app: std.ffi.Ptr<u8>, mut exists: u8) -> bool = "CFPreferencesGetAppBooleanValue";
+    fn setting_number(name: std.ffi.Ptr<u8>, app: std.ffi.Ptr<u8>, mut exists: u8) -> i64 = "CFPreferencesGetAppIntegerValue";
+    fn save_settings(app: std.ffi.Ptr<u8>) -> bool = "CFPreferencesAppSynchronize";
+    fn open_port(allocator: Option<std.ffi.Ptr<u8>>, name: std.ffi.Ptr<u8>, callback: std.ffi.CFn<fn(std.ffi.Ptr<u8>, i32, Option<std.ffi.Ptr<u8>>, Option<std.ffi.Ptr<u8>>) -> Option<std.ffi.Ptr<u8>>>, context: Option<std.ffi.Ptr<u8>>, free_info: Option<std.ffi.Ptr<u8>>) -> Option<std.ffi.Ptr<u8>> = "CFMessagePortCreateLocal";
+    fn find_port(allocator: Option<std.ffi.Ptr<u8>>, name: std.ffi.Ptr<u8>) -> Option<std.ffi.Ptr<u8>> = "CFMessagePortCreateRemote";
+    fn send(port: std.ffi.Ptr<u8>, message: i32, data: Option<std.ffi.Ptr<u8>>, send_timeout: f64, reply_timeout: f64, reply_mode: Option<std.ffi.Ptr<u8>>, reply: Option<std.ffi.Ptr<u8>>) -> i32 = "CFMessagePortSendRequest";
+    fn ask(port: std.ffi.Ptr<u8>, message: i32, data: Option<std.ffi.Ptr<u8>>, send_timeout: f64, reply_timeout: f64, reply_mode: Option<std.ffi.Ptr<u8>>, mut reply: Option<std.ffi.Ptr<u8>>) -> i32 = "CFMessagePortSendRequest";
+    fn new_data(allocator: Option<std.ffi.Ptr<u8>>, bytes: std.ffi.CStr, length: i64) -> Option<std.ffi.Ptr<u8>> = "CFDataCreate";
+    fn data_length(data: std.ffi.Ptr<u8>) -> i64 = "CFDataGetLength";
+    fn news() -> std.ffi.Ptr<u8> = "CFNotificationCenterGetDistributedCenter";
+    fn listen_to_news(center: std.ffi.Ptr<u8>, observer: Option<std.ffi.Ptr<u8>>, callback: std.ffi.CFn<fn(Option<std.ffi.Ptr<u8>>, Option<std.ffi.Ptr<u8>>, Option<std.ffi.Ptr<u8>>, Option<std.ffi.Ptr<u8>>, Option<std.ffi.Ptr<u8>>)>, name: std.ffi.Ptr<u8>, object: Option<std.ffi.Ptr<u8>>, when_hidden: i64) = "CFNotificationCenterAddObserver";
+    @c_symbol("eddy_on_new_list")
+    fn on_new_list_ptr() -> std.ffi.CFn<fn(Option<std.ffi.Ptr<u8>>, Option<std.ffi.Ptr<u8>>, Option<std.ffi.Ptr<u8>>, Option<std.ffi.Ptr<u8>>, Option<std.ffi.Ptr<u8>>)>;
+    fn own_path(@ptr mut path: [u8], mut size: u32) -> i32 = "_NSGetExecutablePath";
+    fn become(@ptr path: [u8], @ptr words: [std.ffi.Ptr<u8>]) -> i32 = "execv";
+    fn word(text: std.ffi.CStr) -> std.ffi.Ptr<u8> = "strdup";
+    fn exit(code: i32) = "exit";
+    fn trusted() -> bool = "AXIsProcessTrusted";
+    fn loop_wait(mode: std.ffi.Ptr<u8>, seconds: f64, once: bool) -> i32 = "CFRunLoopRunInMode";
+    @c_symbol("kCFRunLoopDefaultMode")
+    fn default_mode() -> std.ffi.Ptr<std.ffi.Ptr<u8>>;
+    fn message_source(allocator: Option<std.ffi.Ptr<u8>>, port: std.ffi.Ptr<u8>, order: i64) -> Option<std.ffi.Ptr<u8>> = "CFMessagePortCreateRunLoopSource";
+    @c_symbol("eddy_on_message")
+    fn on_message_ptr() -> std.ffi.CFn<fn(std.ffi.Ptr<u8>, i32, Option<std.ffi.Ptr<u8>>, Option<std.ffi.Ptr<u8>>) -> Option<std.ffi.Ptr<u8>>>;
+    fn loop_run() = "CFRunLoopRun";
+    fn sleep(microseconds: u32) -> i32 = "usleep";
+    fn loop_stop(run_loop: std.ffi.Ptr<u8>) = "CFRunLoopStop";
+    @c_symbol("kCFPreferencesCurrentApplication")
+    fn this_app() -> std.ffi.Ptr<std.ffi.Ptr<u8>>;
+    fn zeroed(count: u64, size: u64) -> Option<std.ffi.MutPtr<State>> = "calloc";
+    fn release(object: std.ffi.Ptr<u8>) = "CFRelease";
+    fn port_source(allocator: Option<std.ffi.Ptr<u8>>, port: std.ffi.Ptr<u8>, order: i64) -> Option<std.ffi.Ptr<u8>> = "CFMachPortCreateRunLoopSource";
+    fn loop_current() -> std.ffi.Ptr<u8> = "CFRunLoopGetCurrent";
+    fn loop_add(run_loop: std.ffi.Ptr<u8>, source: std.ffi.Ptr<u8>, mode: std.ffi.Ptr<u8>) = "CFRunLoopAddSource";
+    @c_symbol("kCFRunLoopCommonModes")
+    fn common_modes() -> std.ffi.Ptr<std.ffi.Ptr<u8>>;
+    @c_symbol("eddy_on_event")
+    fn on_event_ptr() -> std.ffi.CFn<fn(Option<std.ffi.Ptr<u8>>, u32, Option<std.ffi.Ptr<u8>>, std.ffi.MutPtr<State>) -> Option<std.ffi.Ptr<u8>>>;
+}
+
+const SCROLL: u32 = 22
+const IS_CONTINUOUS: u32 = 88
+const HID_SCROLL_X: u32 = 0x60000
+
+/// Reverses both axes of a scroll.
+pub fn flip(event: std.ffi.Ptr<u8>) needs { Mac } {
+    for axis in 0..2u32 {
+        let lines = Mac.get_int(event, 11 + axis)
+        let fixed = Mac.get_double(event, 93 + axis)
+        let points = Mac.get_double(event, 96 + axis)
+        // Setting the line delta makes macOS recompute the other two, so it goes first.
+        Mac.set_int(event, 11 + axis, -lines)
+        Mac.set_double(event, 93 + axis, -fixed)
+        Mac.set_double(event, 96 + axis, -points)
+    }
+    if Mac.copy_hid(event) is .Some(hid) {
+        for axis in 0..2u32 {
+            Mac.set_hid(hid, HID_SCROLL_X + axis, -Mac.get_hid(hid, HID_SCROLL_X + axis))
+        }
+        Mac.release(hid)
+    }
+}
+
+const BUTTON_DOWN: u32 = 25
+const BUTTON_UP: u32 = 26
+const BUTTON_DRAG: u32 = 27
+/// macOS counts from 0: left, right, middle, back, forward.
+const FORWARD: i64 = 4
+const BUTTON_KEY: std.ffi.CStr = c"button"
+
+priv fn gesture_button(name: std.ffi.Ptr<u8>) -> i64 needs { Mac, std.Unsafe } {
+    let exists: u8 = 0
+    let value = Mac.setting_number(name, Mac.this_app().read(), mut exists)
+    if exists == 0 { FORWARD } else { value }
+}
+
+const DRAG_DISTANCE: f64 = 50.0
+
+const LEFT: u16 = 123
+const RIGHT: u16 = 124
+const DOWN: u16 = 125
+const UP: u16 = 126
+
+@repr(C)
+@derive(Copy)
+pub struct Drag {
+    held_press: std.ffi.Ptr<u8>
+    x: f64
+    y: f64
+    fired: bool
+}
+
+/// Adds one drag step. Returns the arrow key to press, once per drag.
+pub fn drag(mut d: Drag, dx: f64, dy: f64) -> Option<u16> {
+    d.x += dx
+    d.y += dy
+    if d.fired || d.x * d.x + d.y * d.y < DRAG_DISTANCE * DRAG_DISTANCE { return .None }
+    d.fired = true
+    .Some(if d.x * d.x > d.y * d.y {
+        if d.x > 0.0 { RIGHT } else { LEFT }
+    } else {
+        if d.y > 0.0 { DOWN } else { UP }
+    })
+}
+
+const CONTROL_KEY: u16 = 59
+const CONTROL: u64 = 0x40000
+/// Real arrow keys also carry the fn and keypad flags.
+const ARROW: u64 = 0xa00000
+
+// Assumes the default shortcuts in System Settings > Keyboard; look them up if they ever change.
+priv fn shortcut(arrow: u16) needs { Mac } {
+    key(CONTROL_KEY, true, CONTROL)
+    key(arrow, true, CONTROL | ARROW)
+    key(arrow, false, CONTROL | ARROW)
+    key(CONTROL_KEY, false, 0)
+}
+
+priv fn key(code: u16, down: bool, flags: u64) needs { Mac } {
+    let .Some(event) = Mac.new_key(.None, code, down) else { return }
+    Mac.set_flags(event, flags)
+    Mac.post(0, event)
+    Mac.release(event)
+}
+
+const LEFT_DOWN: u32 = 1
+const LEFT_UP: u32 = 2
+const LEFT_DRAG: u32 = 6
+const OPTION: u64 = 0x80000
+
+const SNAP_DISTANCE: f64 = 5.0
+/// Looks at the window this many times per drag, so a file or text held at an edge stays cheap.
+const LOOKS: i64 = 10
+
+@repr(C)
+@derive(Copy)
+pub struct Point { x: f64, y: f64 }
+
+@repr(C)
+@derive(Copy)
+pub struct Frame { x: f64, y: f64, w: f64, h: f64 }
+
+/// The window pressed with the left button, and where it was then. `window` is 0 when there is none.
+@repr(C)
+@derive(Copy)
+pub struct Pull {
+    window: i64
+    start: Frame
+    looks: i64
+    moving: bool
+}
+
+@repr(C)
+@derive(Copy)
+pub struct State {
+    drag: Drag
+    pull: Pull
+    settings: SettingNames
+}
+
+@repr(C)
+@derive(Copy)
+pub struct SettingNames { system: std.ffi.Ptr<u8>, trackpad: std.ffi.Ptr<u8>, mouse: std.ffi.Ptr<u8>, button: std.ffi.Ptr<u8>, gestures: std.ffi.Ptr<u8>, snap: std.ffi.Ptr<u8> }
+
+priv fn on(name: std.ffi.Ptr<u8>) -> bool needs { Mac, std.Unsafe } { saved(name, true) }
+
+priv fn saved(name: std.ffi.Ptr<u8>, fallback: bool) -> bool needs { Mac, std.Unsafe } {
+    let exists: u8 = 0
+    let value = Mac.setting(name, Mac.this_app().read(), mut exists)
+    if exists == 0 { fallback } else { value }
+}
+
+const TRACKPAD: std.ffi.CStr = c"trackpadNatural"
+const MOUSE: std.ffi.CStr = c"mouseNatural"
+/// macOS has one direction for every device.
+const SYSTEM: std.ffi.CStr = c"com.apple.swipescrolldirection"
+
+/// Natural means the page follows the fingers. Until it is chosen, the trackpad is and the wheel is not.
+priv fn natural(name: std.ffi.Ptr<u8>, trackpad: bool) -> bool needs { Mac, std.Unsafe } { saved(name, trackpad) }
+
+/// Whether the window was moved, not resized. A resize keeps the opposite side in place. The size
+/// itself may change in a move, because macOS restores it when a snapped window is pulled away.
+pub fn moved(from: Frame, to: Frame) -> bool {
+    from.x != to.x && from.x + from.w != to.x + to.w || from.y != to.y && from.y + from.h != to.y + to.h
+}
+
+priv fn frame(window: i64) -> Option<Frame> needs { Mac, std.Unsafe } {
+    let .Some(list) = Mac.window_info(8, window.to_u32()) else { return .None }
+    defer Mac.release(list)
+    if Mac.array_count(list) == 0 { return .None }
+    let .Some(bounds) = Mac.dict_get(Mac.array_get(list, 0), Mac.bounds_key().read()) else { return .None }
+    let f = Frame { x: 0.0, y: 0.0, w: 0.0, h: 0.0 }
+    if Mac.read_frame(bounds, mut f) { .Some(f) } else { .None }
+}
+
+priv fn off_screen(x: f64, y: f64) -> bool needs { Mac } {
+    let count: u32 = 0
+    let _ = Mac.displays_at(move Point { x, y }, 0, .None, mut count)
+    count == 0
+}
+
+/// The left, right or top edge of the desktop. An edge shared by two displays has a screen behind
+/// it, so it keeps the normal delay. macOS does not snap at the bottom without Option either.
+priv fn at_edge(p: Point) -> bool needs { Mac } {
+    off_screen(p.x - SNAP_DISTANCE, p.y) || off_screen(p.x + SNAP_DISTANCE, p.y) || off_screen(p.x, p.y - SNAP_DISTANCE)
+}
+
+priv fn press(event: std.ffi.Ptr<u8>, held: std.ffi.MutPtr<State>) needs { Mac, std.Unsafe } {
+    let s = held.read()
+    let window = Mac.get_int(event, 91)
+    s.pull.window = 0
+    if window != 0 && on(s.settings.snap) && frame(window) is .Some(start) {
+        s.pull = Pull { window, start, looks: 0, moving: false }
+    }
+    held.write(s)
+}
+
+/// Adds Option to a window drag at a screen edge. With Option, macOS snaps without its 0.2 s wait.
+/// The release needs it too, or a quick flick sometimes does not snap.
+priv fn pull(event: std.ffi.Ptr<u8>, held: std.ffi.MutPtr<State>) needs { Mac, std.Unsafe } {
+    let s = held.read()
+    if s.pull.window == 0 || !s.pull.moving && s.pull.looks == LOOKS { return }
+    if !at_edge(Mac.location(event)) { return }
+    if !s.pull.moving {
+        s.pull.looks += 1
+        if frame(s.pull.window) is .Some(now) { s.pull.moving = moved(s.pull.start, now) }
+        held.write(s)
+    }
+    if s.pull.moving { Mac.set_flags(event, Mac.get_flags(event) | OPTION) }
+}
+
+priv fn let_go(held: std.ffi.MutPtr<State>) needs { std.Unsafe } {
+    let s = held.read()
+    s.pull.window = 0
+    held.write(s)
+}
+
+priv fn forget(held: std.ffi.MutPtr<State>) needs { Mac, std.Unsafe } {
+    let s = held.read()
+    if !s.drag.held_press.is_null() { Mac.release(s.drag.held_press) }
+    s.drag = Drag { held_press: std.ffi.Ptr.null(), x: 0.0, y: 0.0, fired: false }
+    held.write(s)
+}
+
+/// Handles the gesture button. Returns false to keep the event from the app.
+priv fn button(proxy: Option<std.ffi.Ptr<u8>>, kind: u32, event: std.ffi.Ptr<u8>, held: std.ffi.MutPtr<State>) -> bool needs { Mac, std.Unsafe } {
+    if Mac.get_int(event, 3) != gesture_button(held.read().settings.button) { return true }
+    if kind == BUTTON_DOWN {
+        forget(held)
+        let .Some(down) = Mac.copy(event) else { return true }
+        let s = held.read()
+        s.drag.held_press = down
+        held.write(s)
+        return false
+    }
+    let s = held.read()
+    let d = s.drag
+    if d.held_press.is_null() { return true }
+    if kind == BUTTON_DRAG {
+        if drag(mut d, Mac.get_double(event, 4), Mac.get_double(event, 5)) is .Some(arrow) { shortcut(arrow) }
+        s.drag = d
+        held.write(s)
+        return false
+    }
+    if !d.fired && proxy is .Some(p) {
+        // A click after all: the app gets the press now, just before this release.
+        Mac.tap_post(p, d.held_press)
+    }
+    forget(held)
+    !d.fired
+}
+
+@c_fn("eddy_on_event")
+pub fn on_event(proxy: Option<std.ffi.Ptr<u8>>, kind: u32, event: Option<std.ffi.Ptr<u8>>, held: std.ffi.MutPtr<State>) -> Option<std.ffi.Ptr<u8>> {
+    provide { Mac, std.Unsafe } {
+        let s = held.read()
+        if event is .Some(e) {
+            if kind == SCROLL {
+                let trackpad = Mac.get_int(e, IS_CONTINUOUS) != 0
+                let wanted = natural(if trackpad { s.settings.trackpad } else { s.settings.mouse }, trackpad)
+                if wanted != on(s.settings.system) { flip(e) }
+                return event
+            }
+            if kind == LEFT_DRAG || kind == LEFT_UP {
+                pull(e, held)
+                if kind == LEFT_UP { let_go(held) }
+                return event
+            }
+            if kind == LEFT_DOWN {
+                press(e, held)
+                return event
+            }
+            if kind == BUTTON_DOWN || kind == BUTTON_UP || kind == BUTTON_DRAG {
+                return if !on(s.settings.gestures) || button(proxy, kind, e, held) { event } else { .None }
+            }
+        }
+        // macOS switched a tap off.
+        start_afresh()
+    }
+    event
+}
+
+/// Somebody changed the list of apps under Privacy & Security > Accessibility.
+@c_fn("eddy_on_new_list")
+pub fn on_new_list(_center: Option<std.ffi.Ptr<u8>>, _observer: Option<std.ffi.Ptr<u8>>, _name: Option<std.ffi.Ptr<u8>>, _object: Option<std.ffi.Ptr<u8>>, _info: Option<std.ffi.Ptr<u8>>) {
+    provide { Mac, std.Unsafe } { start_afresh() }
+}
+
+/// Replaces this process by a new one with the same number. When Eddy loses his permission, clicks stay blocked in every
+/// app until his taps are gone, and a running process may never hear from `trusted` that the answer has changed.
+priv fn start_afresh() needs { Mac, std.Unsafe } {
+    let path = [0u8; 4096]
+    let size: u32 = 4096
+    let words = [Mac.word(c"Eddy"), Mac.word(c"background"), Mac.word(c"again"), std.ffi.Ptr.null()]
+    if Mac.own_path(mut path, mut size) == 0 { let _ = Mac.become(path, words) }
+    // The app is gone. A failure makes macOS look for him again.
+    Mac.exit(1)
+}
+
+pub fn main() -> u8 {
+    provide { Mac, AppKit, std.sys.Host, std.Unsafe } { start() }
+}
+
+const LOOP_STOPPED: i32 = 2
+const DELIVER_NOW: i64 = 4
+
+const PORT: std.ffi.CStr = c"lt.muninas.eddy.running"
+
+const QUIT: i32 = 0
+const ASK_READY: i32 = 1
+
+/// Quit stops the loop. The other message asks whether the events arrive, answered with one byte for yes.
+@c_fn("eddy_on_message")
+pub fn on_message(_port: std.ffi.Ptr<u8>, message: i32, _data: Option<std.ffi.Ptr<u8>>, _info: Option<std.ffi.Ptr<u8>>) -> Option<std.ffi.Ptr<u8>> {
+    provide { Mac } {
+        if message == ASK_READY { return if Mac.trusted() { Mac.new_data(.None, c"1", 1) } else { .None } }
+        Mac.loop_stop(Mac.loop_current())
+    }
+    .None
+}
+
+priv fn start() -> u8 needs { Mac, AppKit, std.Unsafe, std.sys.Env, std.sys.Stdio } {
+    let args = std.os.args()
+    if args.len() > 0 && args[0] == "background" { return run(args.len() > 1) }
+    show_window()
+    0
+}
+
+priv fn run(again: bool) -> u8 needs { Mac, AppKit, std.Unsafe, std.sys.Stdio } {
+    // The news of a changed list may come before the change itself.
+    if again { let _ = Mac.sleep(1000000) }
+    // The port belongs to the first one. A second one has nothing to do.
+    let .Some(port) = Mac.open_port(.None, name(PORT), Mac.on_message_ptr(), .None, .None) else { return 0 }
+    let .Some(messages) = Mac.message_source(.None, port, 0) else { return 1 }
+    Mac.loop_add(Mac.loop_current(), messages, Mac.common_modes().read())
+    let .Some(held) = Mac.zeroed(1, std.mem.size_of<State>()) else { return 1 }
+    Mac.listen_to_news(Mac.news(), .None, Mac.on_new_list_ptr(), name(c"com.apple.accessibility.api"), .None, DELIVER_NOW)
+    // Without permission the window explains what to do. This waits until it is given.
+    if !Mac.trusted() && !again { open_window() }
+    while !Mac.trusted() {
+        if Mac.loop_wait(Mac.default_mode().read(), 1.0, false) == LOOP_STOPPED { return 0 }
+    }
+    let mask = 1u64 << SCROLL.to_u64() | 1u64 << BUTTON_DOWN.to_u64() | 1u64 << BUTTON_UP.to_u64() | 1u64 << BUTTON_DRAG.to_u64() | 1u64 << LEFT_DRAG.to_u64() | 1u64 << LEFT_UP.to_u64()
+    if !listen(0, 0, mask, held) {
+        std.sys.Stdio.eprintln("eddy: macOS refused the event tap. Allow it in System Settings > Privacy & Security > Accessibility.")
+        return 1
+    }
+    // Presses only carry their window at this later stage. Listening only, so it cannot slow a click.
+    if !listen(2, 1, 1u64 << LEFT_DOWN.to_u64(), held) { return 1 }
+    let s = held.read()
+    s.settings = setting_names()
+    held.write(s)
+    Mac.loop_run()
+    0
+}
+
+priv fn setting_names() -> SettingNames needs { Mac } {
+    SettingNames { system: name(SYSTEM), trackpad: name(TRACKPAD), mouse: name(MOUSE), button: name(BUTTON_KEY), gestures: name(c"gestures"), snap: name(c"snap") }
+}
+
+priv fn name(s: std.ffi.CStr) -> std.ffi.Ptr<u8> needs { Mac } { Mac.new_string(.None, s, 0x8000100) }
+
+priv fn listen(place: u32, options: u32, mask: u64, held: std.ffi.MutPtr<State>) -> bool needs { Mac, std.Unsafe } {
+    let .Some(tap) = Mac.tap_create(place, 0, options, mask, Mac.on_event_ptr(), held) else { return false }
+    let .Some(source) = Mac.port_source(.None, tap, 0) else { return false }
+    Mac.loop_add(Mac.loop_current(), source, Mac.common_modes().read())
+    true
+}

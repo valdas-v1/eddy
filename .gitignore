@@ -1,0 +1,5 @@
+.DS_Store
+/.blood/
+/dist/
+/eddy
+/bench/bench

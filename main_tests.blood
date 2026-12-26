@@ -1,0 +1,117 @@
+namespace eddy
+
+pub extern service TestMac {
+    fn mouse_event(source: Option<std.ffi.Ptr<u8>>, kind: u32, move place: Point, button: u32) -> Option<std.ffi.Ptr<u8>> = "CGEventCreateMouseEvent";
+    fn scroll_event(source: Option<std.ffi.Ptr<u8>>, units: u32, axes: u32, y: i32, x: i32, z: i32) -> Option<std.ffi.Ptr<u8>> = "CGEventCreateScrollWheelEvent2";
+}
+
+priv fn flipped(units: u32, y: i32, x: i32, field: u32) -> i64 needs { Mac, TestMac } {
+    let .Some(event) = TestMac.scroll_event(.None, units, 2, y, x, 0) else { return 999 }
+    flip(event)
+    let value = Mac.get_int(event, field)
+    Mac.release(event)
+    value
+}
+
+test "a trackpad scroll is reversed on both axes" {
+    provide { Mac, TestMac } {
+        assert flipped(0, 30, -20, 96) == -30
+        assert flipped(0, 30, -20, 97) == 20
+    }
+}
+
+test "a mouse wheel notch is reversed on both axes" {
+    provide { Mac, TestMac } {
+        assert flipped(1, 3, -2, 11) == -3
+        assert flipped(1, 3, -2, 12) == 2
+    }
+}
+
+priv fn held() -> Drag { Drag { held_press: std.ffi.Ptr.null(), x: 0.0, y: 0.0, fired: false } }
+
+test "a press that moves a little is still a click" {
+    let d = held()
+    assert drag(mut d, 30.0, 20.0) is .None
+    assert !d.fired
+}
+
+test "each direction presses its own arrow" {
+    for (dx, dy, arrow) in [(-60.0f64, 5.0f64, 123u16), (60.0f64, -5.0f64, 124u16), (5.0f64, 60.0f64, 125u16), (-5.0f64, -60.0f64, 126u16)] {
+        let d = held()
+        assert drag(mut d, dx, dy) == .Some(arrow)
+    }
+}
+
+test "one drag moves the screen once" {
+    let d = held()
+    assert drag(mut d, 30.0, 0.0) is .None
+    assert drag(mut d, 30.0, 0.0) == .Some(124)
+    assert drag(mut d, 300.0, 0.0) is .None
+}
+
+test "moving a window counts, resizing it from any side does not" {
+    let start = Frame { x: 100.0, y: 100.0, w: 400.0, h: 300.0 }
+    assert moved(start, Frame { x: 0.0, y: 100.0, w: 400.0, h: 300.0 })
+    assert moved(start, Frame { x: 100.0, y: 20.0, w: 400.0, h: 300.0 })
+    assert !moved(start, start)
+    assert !moved(start, Frame { x: 0.0, y: 100.0, w: 500.0, h: 300.0 })
+    assert !moved(start, Frame { x: 100.0, y: 100.0, w: 700.0, h: 500.0 })
+    assert !moved(start, Frame { x: 0.0, y: 0.0, w: 500.0, h: 400.0 })
+}
+
+test "a snapped window counts as moved even though its size is restored" {
+    let half = Frame { x: 0.0, y: 30.0, w: 1280.0, h: 1410.0 }
+    assert moved(half, Frame { x: 300.0, y: 90.0, w: 800.0, h: 600.0 })
+}
+
+test "the eyes follow the pointer but stay in their sockets" {
+    provide { AppKit } {
+        assert glance(0.0, 0.0).x == 0.0
+        assert glance(24.0, 0.0).x == 2.0
+        assert glance(0.0, -900.0).y == -4.0
+    }
+}
+
+test "the water repeats without a jump, however far it is scrolled" {
+    assert wrap(0.0) == 0.0
+    assert wrap(REPEAT + 5.0) == 5.0
+    assert wrap(-5.0) == REPEAT - 5.0
+    assert wrap(REPEAT * 40.0) == 0.0
+}
+
+priv fn place(address: std.ffi.CStr) -> Obj needs { AppKit } {
+    AppKit.url(AppKit.class(c"NSURL"), AppKit.with_text(AppKit.class(c"NSString"), address))
+}
+
+test "an installed Eddy is never taken for one still on his disk image" {
+    provide { AppKit } {
+        assert !read_only(place(c"file:///Applications"))
+        assert !read_only(place(c"file:///private/tmp"))
+        assert !read_only(place(c"file:///nowhere"))
+    }
+}
+
+/// Whether the app under the pointer gets to see this event.
+priv fn reaches_app(kind: u32, number: u32, state: std.ffi.MutPtr<State>) -> bool needs { Mac, TestMac, std.Unsafe } {
+    let .Some(event) = TestMac.mouse_event(.None, kind, move Point { x: 0.0, y: 0.0 }, number) else { return false }
+    defer Mac.release(event)
+    button(.None, kind, event, state)
+}
+
+test "a press of the drag button waits for its release, other buttons go straight through" {
+    provide { Mac, TestMac, std.Unsafe } {
+        let .Some(state) = Mac.zeroed(1, std.mem.size_of<State>()) else {
+            assert false
+            return
+        }
+        let s = state.read()
+        s.settings = setting_names()
+        state.write(s)
+        assert reaches_app(BUTTON_DOWN, 3, state)
+        assert reaches_app(BUTTON_UP, 3, state)
+        assert !reaches_app(BUTTON_DOWN, 4, state)
+        assert !reaches_app(BUTTON_DRAG, 4, state)
+        assert reaches_app(BUTTON_UP, 4, state)
+        assert state.read().drag.held_press.is_null()
+    }
+}

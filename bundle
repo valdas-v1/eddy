@@ -1,0 +1,19 @@
+#!/bin/sh
+# Builds Eddy into an app: bundle PATH/Eddy.app
+set -e
+cd "$(dirname "$0")"
+PATH="$HOME/.blood/bin:$PATH"
+app="$1"
+blood build --release -o eddy
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$app/Contents/Library/LaunchAgents"
+cp Info.plist "$app/Contents/"
+cp Eddy.icns LICENSE.md blood-license.txt "$app/Contents/Resources/"
+cp lt.muninas.eddy.background.plist "$app/Contents/Library/LaunchAgents/"
+mv eddy "$app/Contents/MacOS/Eddy"
+# Without a Developer ID certificate the app only gets a local signature, enough for the Mac that built it.
+identity=$(security find-identity -v -p codesigning | awk '/"Developer ID Application/ { print $2; exit }')
+if [ -n "$identity" ]; then
+	codesign --force --options runtime --timestamp --sign "$identity" "$app"
+else
+	codesign --force --sign - "$app"
+fi

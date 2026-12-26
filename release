@@ -1,0 +1,26 @@
+#!/bin/sh
+# Makes dist/Eddy.dmg, checked by Apple (notarized), ready to download.
+# Needs a Developer ID certificate and, once: xcrun notarytool store-credentials eddy
+set -e
+cd "$(dirname "$0")"
+rm -rf dist
+./bundle dist/Eddy.app
+# No version in the name, so the download link in the readme always gets the newest one.
+image="dist/Eddy.dmg"
+
+# The app is checked on its own first, so it still opens without internet once it is out of the image.
+ditto -c -k --keepParent dist/Eddy.app dist/upload.zip
+xcrun notarytool submit dist/upload.zip --keychain-profile eddy --wait
+xcrun stapler staple dist/Eddy.app
+rm dist/upload.zip
+
+./dmg dist/Eddy.app "$image"
+identity=$(security find-identity -v -p codesigning | awk '/"Developer ID Application/ { print $2; exit }')
+codesign --timestamp --sign "$identity" "$image"
+xcrun notarytool submit "$image" --keychain-profile eddy --wait
+xcrun stapler staple "$image"
+
+spctl -a -vv dist/Eddy.app
+spctl -a -vv -t open --context context:primary-signature "$image"
+# A second Eddy.app on this Mac confuses macOS about which one to start at login.
+rm -r dist/Eddy.app
