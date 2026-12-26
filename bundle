@@ -7,7 +7,7 @@ app="$1"
 blood build --release -o eddy
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$app/Contents/Library/LaunchAgents"
 cp Info.plist "$app/Contents/"
-cp Eddy.icns LICENSE.md blood-license.txt "$app/Contents/Resources/"
+cp Eddy.icns LICENSE.md docs/third-party.txt "$app/Contents/Resources/"
 cp lt.muninas.eddy.background.plist "$app/Contents/Library/LaunchAgents/"
 mv eddy "$app/Contents/MacOS/Eddy"
 # Without a Developer ID certificate the app only gets a local signature, enough for the Mac that built it.

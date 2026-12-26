@@ -1,3 +1,5 @@
+Eddy contains parts of Blood (https://github.com/anomalyco/blood), under these terms:
+
 MIT License
 
 Copyright (c) 2026 Anomaly
